@@ -1,0 +1,149 @@
+import { BlockVolume, ItemStack, system, world } from '@minecraft/server';
+import { BEINGS, FLAGS, ITEMS, PLACES, SHIPS } from './data.js';
+import { initial, step } from './sea.js';
+import { setupShips } from './ships.js';
+import { rage, rally, setupCrew } from './crew.js';
+import { inFront, setupShields, testing as shieldTest, wouldBlock } from './shields.js';
+import { buildLonghouse, findLanding, raid, setupRaids } from './raids.js';
+import { LOG, NS, safely } from './util.js';
+
+setupShips();
+setupCrew();
+setupShields();
+setupRaids();
+
+// ---------------------------------------------------------------- self test
+
+/**
+ * Used by tools/bds-test.sh (`scriptevent vikings:selftest`), after it has summoned
+ * one of every entity: every being, ship and banner can be spawned and every item
+ * exists; a longship sails; a shield blocks a blow from the front (and not from
+ * behind); the Jarl rallies and the berserker rages; a raid finds its landing and
+ * comes ashore; the Longhouse Kit builds a house with its door towards you.
+ */
+/** Where the planks are at y -58 in a box (for finding a misplaced longhouse). */
+function scan(dim, x0, x1, z0, z1) {
+  const out = [];
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    const t = safely(() => dim.getBlock({ x, y: -60, z })?.typeId);
+    if (t === 'minecraft:spruce_log') out.push(`${x},${z}`);
+  }
+  return out.slice(0, 12).join(' ');
+}
+
+function selfTest() {
+  const problems = [];
+  const dim = world.getDimension('overworld');
+  const at = { x: 0.5, y: -60, z: 20.5 };
+  const spawned = {};
+  for (const type of [...Object.keys(BEINGS), ...Object.keys(SHIPS), ...FLAGS]) {
+    const e = safely(() => dim.spawnEntity(type, at));
+    if (!e?.isValid) problems.push(`could not spawn ${type}`);
+    else spawned[type] = e;
+  }
+  for (const id of ITEMS) {
+    try {
+      new ItemStack(id, 1);
+    } catch {
+      problems.push(`missing item ${id}`);
+    }
+  }
+  // The sea model: a longship with full sail picks up speed.
+  let s = initial(0);
+  const ship = SHIPS[`${NS}:longship`];
+  for (let t = 0; t < 100; t++) s = step(s, { fwd: 1, side: 0 }, ship.sea, { floating: true, inWater: false, grounded: false, wind: { yaw: 0, strength: 1 } }).state;
+  if (!(s.speed > ship.sea.top * 0.5)) problems.push(`the longship only reached ${s.speed}`);
+
+  // Shields: a warrior facing south blocks (sometimes) a raider in front, never one behind.
+  const warrior = spawned[`${NS}:viking_warrior`];
+  const raider = spawned[`${NS}:viking_raider`];
+  if (warrior && raider) {
+    safely(() => {
+      warrior.teleport({ x: 0.5, y: -60, z: 30.5 }, { rotation: { x: 0, y: 0 } });
+      raider.teleport({ x: 0.5, y: -60, z: 32.5 });
+    });
+    const src = { damagingEntity: raider };
+    if (!inFront(warrior, raider.location)) problems.push('the raider is not in front of the warrior');
+    if (!wouldBlock(warrior, src, 0)) problems.push('the warrior did not block a blow from the front');
+    if (wouldBlock(warrior, src, 0.99)) problems.push('the warrior blocked beyond his chance');
+    safely(() => raider.teleport({ x: 0.5, y: -60, z: 28.5 }));
+    if (wouldBlock(warrior, src, 0)) problems.push('the warrior blocked a blow from behind');
+  }
+  if (shieldTest.mode === 'none') problems.push('shields are not set up');
+
+  const jarl = spawned[`${NS}:viking_jarl`];
+  if (jarl && !(safely(() => rally(jarl)) >= 1)) problems.push('the Jarl did not rally');
+  const berserker = spawned[`${NS}:berserker`];
+  if (berserker && !safely(() => rage(berserker))) problems.push('the berserker did not rage');
+
+  // A raid: a bay of water to the east of a strip of land.
+  safely(() => dim.fillBlocks(new BlockVolume({ x: 30, y: -62, z: 40 }, { x: 50, y: -61, z: 60 }), 'minecraft:water'));
+  const landing = safely(() => findLanding(dim, { x: 22, y: -60, z: 50 }, { near: 12, far: 24 }));
+  if (!landing) problems.push(`no raid landing found (top at 40,50: ${safely(() => dim.getTopmostBlock({ x: 40, z: 50 })?.typeId)} ${safely(() => dim.getTopmostBlock({ x: 40, z: 50 })?.location.y)}; at 22,50: ${safely(() => dim.getTopmostBlock({ x: 22, z: 50 })?.typeId)})`);
+  else {
+    const r = safely(() => raid(dim, landing));
+    if (!r?.ship?.isValid || r.crew.filter((e) => e.isValid).length !== 4) problems.push('the raid did not come ashore');
+    else {
+      for (const e of [r.ship, ...r.crew]) safely(() => e.remove());
+    }
+  }
+
+  // The kit: looking north from (-40, -60, -20), the door is 3 ahead at (-40, -60, -23).
+  const corner = safely(() => buildLonghouse(dim, { x: -39.5, y: -60, z: -19.5 }, 180));
+  if (!corner) problems.push('the Longhouse Kit built nothing');
+  else {
+    const door = dim.getBlock({ x: -40, y: -60, z: -23 })?.typeId;
+    const above = dim.getBlock({ x: -40, y: -58, z: -23 })?.typeId;
+    if (door !== 'minecraft:air' || above !== 'minecraft:spruce_planks') problems.push(`the longhouse door is not towards you (${door}, ${above}; corner ${JSON.stringify(corner)}; logs at ${scan(dim, -50, -35, -45, -15)})`);
+    // Looking east: the door 3 ahead to the east.
+    safely(() => buildLonghouse(dim, { x: -39.5, y: -60, z: 30.5 }, 270));
+    const east = dim.getBlock({ x: -37, y: -60, z: 30 })?.typeId, eastAbove = dim.getBlock({ x: -37, y: -58, z: 30 })?.typeId;
+    if (east !== 'minecraft:air' || eastAbove !== 'minecraft:spruce_planks') problems.push(`turned east, the longhouse door is not towards you (${east}, ${eastAbove})`);
+  }
+
+  for (const e of Object.values(spawned)) safely(() => e.remove());
+  console.log(problems.length ? `${LOG} selftest FAIL: ${problems.join('; ')}` : `${LOG} selftest PASS (shields: ${shieldTest.mode})`);
+}
+
+/**
+ * Used by tools/bds-test.sh: `scriptevent vikings:structuretest` puts a longhouse, a
+ * fortress and a mound down and checks a little later that their people have come
+ * and their chests are there.
+ */
+function structureTest() {
+  const dim = world.getDimension('overworld');
+  const places = [
+    { name: 'longhouse', corner: { x: 40, y: -64, z: -40 } },
+    { name: 'fortress', corner: { x: 60, y: -64, z: -60 } },
+    { name: 'mound', corner: { x: 110, y: -64, z: -40 } },
+  ];
+  for (const p of places) {
+    const s = world.structureManager.get(`${NS}:${p.name}`);
+    if (!s) return console.log(`${LOG} structures FAIL: no ${p.name} structure`);
+    world.structureManager.place(s, dim, p.corner);
+  }
+  let tries = 0;
+  const check = system.runInterval(() => {
+    const problems = [];
+    for (const p of places) {
+      const spec = PLACES[p.name], c = p.corner, dy = spec.skirt;
+      for (const [id, [x, h, z]] of spec.folk) {
+        const found = dim.getEntities({ type: `${NS}:${id}`, location: { x: c.x + x + 0.5, y: c.y + dy + h, z: c.z + z + 0.5 }, maxDistance: 4 });
+        if (!found.length) problems.push(`no ${id} in the ${p.name}`);
+      }
+      const [x, h, z] = spec.chest;
+      const chest = dim.getBlock({ x: c.x + x, y: c.y + dy + h, z: c.z + z })?.typeId;
+      if (chest !== 'minecraft:chest') problems.push(`no chest in the ${p.name} (found ${chest})`);
+    }
+    if (problems.length && ++tries < 30) return;
+    system.clearRun(check);
+    console.log(problems.length ? `${LOG} structures FAIL: ${problems.join('; ')}` : `${LOG} structures PASS after ${tries + 1} s`);
+  }, 20);
+}
+
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+  if (event.id === `${NS}:selftest`) safely(selfTest);
+  if (event.id === `${NS}:structuretest`) safely(structureTest);
+});
+
+world.afterEvents.worldLoad.subscribe(() => console.log(`${LOG} loaded`));

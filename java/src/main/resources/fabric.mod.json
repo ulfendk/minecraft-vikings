@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "vikings",
+	"version": "${version}",
+	"name": "Vikings",
+	"description": "Longships, knarrs and færings, painted round shields that block, axes and spears, warriors and shieldmaidens to hire, berserkers, raiders, draugr in burial mounds and Trelleborg-style ring fortresses.",
+	"authors": [
+		"ulfendk"
+	],
+	"contact": {
+		"homepage": "https://ulfendk.github.io/minecraft-vikings/",
+		"sources": "https://github.com/ulfendk/minecraft-vikings",
+		"issues": "https://github.com/ulfendk/minecraft-vikings/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/vikings/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dk.ulfen.vikings.Vikings"
+		],
+		"client": [
+			"dk.ulfen.vikings.client.VikingsClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*",
+		"geckolib": ">=5.5"
+	}
+}

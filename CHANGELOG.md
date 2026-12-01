@@ -1,0 +1,15 @@
+# Changelog
+
+## [0.1.0] - 2026-12-01
+- First release, for Bedrock and Java Edition (Fabric + GeckoLib), in English and Danish.
+- **Ships**: the færing (rowed), the knarr (a square sail and a hold of casks and chests) and the longship – ten seats, a dragon on the prow, a striped sail, oars out and shields along its sides. They sail by the wind, which veers round the compass over a few days.
+- **Round shields** that really block: plain, red and white, swirl, raven, green cross and the raiders' black and red. Java: hold one up, like the vanilla shield. Bedrock: carry it in either hand and sneak – blows from the front are blocked.
+- **Weapons**: the Bearded Axe, the two-handed Dane Axe, the Seax, the Spear and the Ulfberht Sword.
+- **Helmets**: the Viking Helmet (a spectacle helm – no horns), the Jarl's gilt helmet with a boar on its crest, and the berserker's Bear Pelt.
+- **Warriors and shieldmaidens**: they fight anything hostile near them, and catch blows on their shields. Hire them with hacksilver and they follow you.
+- **The Jarl** in his hall rallies his people when hurt. **Raiders** come ashore at night; the **Berserker** goes into a rage; the **Draugr** guard the burial mounds and chill you with their touch.
+- **The Raven**: tame it with rotten flesh; it warns you of danger and rides on your shoulder.
+- **Places**: longhouses in the plains and taiga, Trelleborg-style ring fortresses, and burial mounds. The **Longhouse Kit** builds a longhouse in front of you.
+- **Raids**: on a night by the sea, a longship may come ashore near you with raiders and a berserker. Beat them, and the longship is yours.
+- **Banners** (raven, dragon, sun), **mead**, **hacksilver**, and thatch, wattle and daub, carved planks, runestones and painted wall shields to build with.
+- A website in English and Danish.
