@@ -52,7 +52,7 @@ for (const m of creatures) {
 await mkdir(join(OUT, 'img', 'ships'), { recursive: true });
 for (const s of SHIPS) await writeFile(join(OUT, 'img', 'ships', `${s.id}.png`), render(models[s.id].geo.geometry, models[s.id].texture, { yaw: 130, pitch: 18, size: 480 }));
 await writeFile(join(OUT, 'img', 'flags.png'), sheet(FLAGS.map((f) => render(models[f.id].geo.geometry, models[f.id].texture, { yaw: 60, pitch: 10, size: 240 })), { cols: 3, cell: 240 }));
-await writeFile(join(OUT, 'img', 'shields.png'), sheet(SHIELDS.map((s) => upscale(shieldPicture(s.design, { size: 32 }), 4)), { cols: 6, cell: 128 }));
+await writeFile(join(OUT, 'img', 'shields.png'), sheet(SHIELDS.map((s) => upscale(shieldPicture(s.design, { size: 32 }), 4)), { cols: SHIELDS.length, cell: 128 }));
 await writeFile(join(OUT, 'img', 'helmets.png'), sheet(Object.values(buildHats()).map((h) => render(h.geo.geometry, h.texture, { yaw: 35, pitch: 20, size: 200 })), { cols: 3, cell: 200 }));
 for (const b of blocks) await writeFile(join(OUT, 'img', 'items', `${b.id}.png`), upscale(TEXTURES[b.tex], 4));
 // All of them side by side, for the README.
@@ -192,7 +192,7 @@ h3.edition { margin: 18px 0 10px; font: 700 1.15rem/1.2 system-ui, -apple-system
 .kind.companion, .kind.tame { background: #2f9a5a; color: #fff; }
 .kind.god { background: #c8962a; color: #fff; }
 .kind.bound { background: #7a2a8a; color: #fff; }
-.showcase { display: block; margin: 0 auto 16px; max-width: 720px; width: 100%; }
+.showcase { display: block; margin: 0 auto 16px; max-width: 720px; width: 100%; height: auto; }
 .card .meta { color: var(--muted); font-size: .95rem; }
 .card .drop { display: flex; align-items: center; gap: 8px; margin-bottom: 0; }
 .portrait img { width: 100%; height: auto; }
@@ -298,7 +298,7 @@ ${t.places.map(([title, text]) => `      <div class="feature"><h3>${esc(title)}<
   <section id="gear">
     <h2>${esc(t.gearTitle)}</h2>
     <p class="lede">${esc(t.gearLede)}</p>
-    <img class="showcase" src="${up}img/shields.png" alt="" width="768" height="128" loading="lazy">
+    <img class="showcase" style="max-width:${SHIELDS.length * 128}px" src="${up}img/shields.png" alt="" width="${SHIELDS.length * 128}" height="128" loading="lazy">
     <img class="showcase" style="max-width:600px" src="${up}img/helmets.png" alt="" width="600" height="200" loading="lazy">
     <img class="showcase" style="max-width:720px" src="${up}img/flags.png" alt="" width="720" height="240" loading="lazy">
     <img class="showcase" style="max-width:400px" src="${up}img/chariot.png" alt="${esc(names.goat_chariot)}" width="400" height="400" loading="lazy">
