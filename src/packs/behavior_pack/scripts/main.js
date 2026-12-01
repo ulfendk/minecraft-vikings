@@ -1,16 +1,22 @@
 import { BlockVolume, ItemStack, system, world } from '@minecraft/server';
-import { BEINGS, FLAGS, ITEMS, PLACES, SHIPS } from './data.js';
+import { BEINGS, CHARIOT, FLAGS, ITEMS, PLACES, SHIPS } from './data.js';
 import { initial, step } from './sea.js';
 import { setupShips } from './ships.js';
 import { rage, rally, setupCrew } from './crew.js';
 import { inFront, setupShields, testing as shieldTest, wouldBlock } from './shields.js';
 import { buildLonghouse, findLanding, raid, setupRaids } from './raids.js';
+import { canBind, growYggdrasil, pickGift, setupGods, strike } from './gods.js';
+import { setupChariot, target as chariotTarget } from './chariot.js';
+import { depth, rise, setupSerpent } from './serpent.js';
 import { LOG, NS, safely } from './util.js';
 
 setupShips();
 setupCrew();
 setupShields();
 setupRaids();
+setupGods();
+setupChariot();
+setupSerpent();
 
 // ---------------------------------------------------------------- self test
 
@@ -36,7 +42,7 @@ function selfTest() {
   const dim = world.getDimension('overworld');
   const at = { x: 0.5, y: -60, z: 20.5 };
   const spawned = {};
-  for (const type of [...Object.keys(BEINGS), ...Object.keys(SHIPS), ...FLAGS]) {
+  for (const type of [...Object.keys(BEINGS), ...Object.keys(SHIPS), ...FLAGS, `${NS}:${CHARIOT.id}`]) {
     const e = safely(() => dim.spawnEntity(type, at));
     if (!e?.isValid) problems.push(`could not spawn ${type}`);
     else spawned[type] = e;
@@ -101,6 +107,27 @@ function selfTest() {
     if (east !== 'minecraft:air' || eastAbove !== 'minecraft:spruce_planks') problems.push(`turned east, the longhouse door is not towards you (${east}, ${eastAbove})`);
   }
 
+  // The gods give gifts from their lists; Gleipnir holds Fenrir only once he is weakened.
+  for (const [type, b] of Object.entries(BEINGS)) {
+    if (!b.gift) continue;
+    for (const roll of [0, 0.5, 0.999]) if (!pickGift(b.gift, roll)?.item) problems.push(`${type} gave nothing`);
+  }
+  const fenrir = spawned[`${NS}:fenrir`];
+  if (fenrir) {
+    if (canBind(fenrir)) problems.push('Fenrir could be bound at full strength');
+    safely(() => fenrir.getComponent('minecraft:health').setCurrentValue(10));
+    if (!canBind(fenrir)) problems.push('Fenrir could not be bound when weak');
+  }
+  // Mjölnir's lightning, the chariot's flight, and the serpent's deep water.
+  const bolt = safely(() => strike(dim, { x: -20, y: -60, z: -20 }));
+  if (!bolt?.isValid) problems.push('no lightning');
+  const up = chariotTarget({ x: 0, y: 0.6, z: 0.8 }, 1, false);
+  if (!(up.y > 0 && up.z > 0)) problems.push('the chariot does not fly where you look');
+  if (chariotTarget({ x: 0, y: -1, z: 0 }, 1, true).y !== 0) problems.push('the chariot digs into the ground');
+  if (depth(dim, { x: 40, y: -60, z: 50 }) < 2) problems.push(`the bay is not deep: ${depth(dim, { x: 40, y: -60, z: 50 })}`);
+  const serpent = safely(() => rise(dim, { x: 40, y: -60, z: 50 }));
+  if (serpent) safely(() => serpent.remove());
+
   for (const e of Object.values(spawned)) safely(() => e.remove());
   console.log(problems.length ? `${LOG} selftest FAIL: ${problems.join('; ')}` : `${LOG} selftest PASS (shields: ${shieldTest.mode})`);
 }
@@ -116,6 +143,7 @@ function structureTest() {
     { name: 'longhouse', corner: { x: 40, y: -64, z: -40 } },
     { name: 'fortress', corner: { x: 60, y: -64, z: -60 } },
     { name: 'mound', corner: { x: 110, y: -64, z: -40 } },
+    { name: 'yggdrasil', corner: { x: 20, y: -64, z: -110 } },
   ];
   for (const p of places) {
     const s = world.structureManager.get(`${NS}:${p.name}`);

@@ -68,6 +68,7 @@ sleep 5
 send scriptevent vikings:selftest
 sleep 3
 send tickingarea add circle 80 -64 -40 4 vikings_structures true
+send tickingarea add circle 40 -64 -90 3 vikings_tree true
 sleep 2
 send scriptevent vikings:structuretest
 for _ in $(seq 1 40); do

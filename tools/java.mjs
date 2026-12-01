@@ -7,12 +7,13 @@ import { dirname, join } from 'node:path';
 import { NS } from '../src/lib/constants.mjs';
 import { eggIcon, hasGlow } from '../src/lib/texture.mjs';
 import { initial, step } from '../src/lib/sea.mjs';
-import { MEAD, SWORDS } from '../src/items.mjs';
+import { APPLE, MEAD, SWORDS, THUNDER } from '../src/items.mjs';
+import { chariot } from '../src/chariot.mjs';
 import { FLAGS, SHIPS } from '../src/vessels.mjs';
 import { BLOCKING, shieldPicture } from '../src/shields.mjs';
 import { PNG } from 'pngjs';
 import { javaBlockFiles, TEXTURES } from '../src/blocks.mjs';
-import { CHEST_TABLES, FORTRESS, fortressLayout, KIT, LONGHOUSE, longhouseLayout, MOUND, moundLayout, RAID } from '../src/structures.mjs';
+import { CHEST_TABLES, FORTRESS, fortressLayout, KIT, LONGHOUSE, longhouseLayout, MOUND, moundLayout, RAID, SERPENT, YGGDRASIL, yggdrasilLayout } from '../src/structures.mjs';
 import { javaTemplate } from './structure.mjs';
 
 const BEDROCK_TO_JAVA_SOUNDS = {
@@ -93,6 +94,14 @@ const BEDROCK_TO_JAVA_SOUNDS = {
   'mob.camel.hurt': 'entity.camel.hurt',
   'mob.camel.death': 'entity.camel.death',
   'mob.camel.step': 'entity.camel.step',
+  'mob.wolf.growl': 'entity.wolf.growl',
+  'mob.wolf.hurt': 'entity.wolf.hurt',
+  'mob.wolf.death': 'entity.wolf.death',
+  'mob.wolf.step': 'entity.wolf.step',
+  'mob.guardian.ambient': 'entity.guardian.ambient',
+  'mob.guardian.hit': 'entity.guardian.hurt',
+  'mob.guardian.flop': 'entity.guardian.flop',
+  'mob.elderguardian.death': 'entity.elder_guardian.death',
   'mob.parrot.idle': 'entity.parrot.ambient',
   'mob.parrot.hurt': 'entity.parrot.hurt',
   'mob.parrot.death': 'entity.parrot.death',
@@ -131,11 +140,20 @@ function speciesRecord(m) {
     lookout: m.lookout ?? null,
     rage: m.rage ?? null,
     chill: m.chill ?? null,
+    burn: m.burn ?? null,
+    thunder: m.thunder ?? null,
     shield: m.shield ?? null,
-    hunts: !!m.hunts,
+    hunts: m.hunts ?? [],
+    god: !!m.god,
+    jotunn: !!m.jotunn,
+    boss: !!m.boss,
+    water: !!m.water,
+    wild: m.wild ?? 'tame',
+    bind: m.bind ?? null,
+    gift: m.gift ? { wants: m.gift.wants ? javaItem(m.gift.wants) : null, cooldown: m.gift.cooldown, gives: m.gift.gives.map((g) => ({ item: javaItem(g.item), min: g.min ?? 1, max: g.max ?? 1, weight: g.weight ?? 1 })) } : null,
     tame: m.tame ? { items: m.tame.items.map(javaItem), chance: m.tame.chance } : null,
     shoulder: !!m.shoulder,
-    traits: { noFall: !!m.traits.noFall, undead: !!m.traits.undead, burnsInDaylight: !!m.traits.burnsInDaylight },
+    traits: { noFall: !!m.traits.noFall, undead: !!m.traits.undead, burnsInDaylight: !!m.traits.burnsInDaylight, fireproof: !!m.traits.fireproof },
     sounds: {
       ambient: javaSound(m.sounds.ambient), hurt: javaSound(m.sounds.hurt), death: javaSound(m.sounds.death), step: javaSound(m.sounds.step),
       pitchMin: m.sounds.pitch[0], pitchMax: m.sounds.pitch[1], interval: m.sounds.interval,
@@ -156,6 +174,7 @@ function itemRecord(i) {
     sword: i.sword ? { ...i.sword, repair: javaItem(i.sword.repair) } : null,
     hat: i.hat ?? null,
     design: i.design ?? null,
+    thunder: i.thunder ?? null,
   };
 }
 
@@ -281,6 +300,7 @@ async function buildStructures(D) {
     longhouse: { layout: longhouseLayout(), spec: LONGHOUSE, salt: 518236457, biomes: land },
     fortress: { layout: fortressLayout(), spec: FORTRESS, salt: 918273641, biomes: [...land, ...snowy] },
     mound: { layout: moundLayout(), spec: MOUND, salt: 271828183, biomes: [...land, ...snowy, '#minecraft:is_forest'] },
+    yggdrasil: { layout: yggdrasilLayout(), spec: YGGDRASIL, salt: 161803398, biomes: [...land, '#minecraft:is_forest'] },
   };
   for (const [name, s] of Object.entries(sets)) {
     await write(join(D, 'structure', `${name}.nbt`), javaTemplate(s.layout));
@@ -372,7 +392,7 @@ export async function buildJava({ creatures, models, items, blocks, hats, recipe
     await itemModel(A, `${m.id}_spawn_egg`, 'minecraft:item/generated');
     await write(join(D, 'loot_table', 'entities', `${m.id}.json`), lootTable(m.loot));
   }
-  for (const t of [...SHIPS, ...FLAGS]) {
+  for (const t of [...SHIPS, ...FLAGS, chariot]) {
     await writeGeo(t.id);
     await write(join(D, 'loot_table', 'entities', `${t.id}.json`), lootTable([{ item: `${NS}:${t.id}`, min: 1, max: 1, chance: 1 }]));
   }
@@ -447,12 +467,14 @@ export async function buildJava({ creatures, models, items, blocks, hats, recipe
   await write(join(D, 'items.json'), items.map(itemRecord));
   await write(join(D, 'ships.json'), SHIPS.map(shipRecord));
   await write(join(D, 'rules.json'), {
-    mead: MEAD, swords: SWORDS, blocking: BLOCKING, raid: RAID, kit: KIT,
+    mead: MEAD, apple: APPLE, swords: SWORDS, thunder: THUNDER, blocking: BLOCKING, raid: RAID, kit: KIT, serpent: SERPENT,
+    chariot: { airSpeed: chariot.airSpeed, ease: chariot.ease, width: chariot.size[0], height: chariot.size[1], health: chariot.health, seats: chariot.seats },
     flags: FLAGS.map((f) => ({ id: f.id, width: f.size[0], height: f.size[1], health: f.health })),
     places: {
       longhouse: { folk: LONGHOUSE.folk.map(([id, at]) => ({ id, at })), chest: LONGHOUSE.chest, door: LONGHOUSE.door, skirt: LONGHOUSE.skirt, size: longhouseLayout().size },
       fortress: { folk: FORTRESS.folk.map(([id, at]) => ({ id, at })), chest: FORTRESS.chest, skirt: FORTRESS.skirt, size: fortressLayout().size },
       mound: { folk: MOUND.folk.map(([id, at]) => ({ id, at })), chest: MOUND.chest, skirt: MOUND.skirt, size: moundLayout().size },
+      yggdrasil: { folk: YGGDRASIL.folk.map(([id, at]) => ({ id, at })), chest: YGGDRASIL.chest, skirt: YGGDRASIL.skirt, size: yggdrasilLayout().size, seedAhead: YGGDRASIL.seedAhead },
     },
   });
   await write(join(D, 'sea_fixtures.json'), seaFixtures());

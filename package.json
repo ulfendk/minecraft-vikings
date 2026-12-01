@@ -1,7 +1,7 @@
 {
   "name": "vikings",
-  "version": "0.1.0",
-  "description": "Vikings: longships, knarrs and færings that sail and row, round painted shields that really block, bearded axes, Dane axes and spears, warriors and shieldmaidens to hire, berserkers, raiders who land on your coast, draugr in burial mounds, and Trelleborg-style ring fortresses. A Minecraft Bedrock add-on and Java Edition mod.",
+  "version": "0.2.0",
+  "description": "Vikings: longships, knarrs and færings, round shields that really block, axes and spears, warriors and shieldmaidens to hire, raiders, berserkers, draugr, Trelleborg-style ring fortresses - and the gods Odin, Thor and Idun at Yggdrasil, the jætter, Fenrir and the Midgard Serpent. A Minecraft Bedrock add-on and Java Edition mod.",
   "private": true,
   "type": "module",
   "scripts": {

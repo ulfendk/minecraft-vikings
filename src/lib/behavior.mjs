@@ -26,6 +26,9 @@ export const BEDROCK_BIOMES = {
   jungle: ['jungle'],
   taiga: ['taiga'],
   snowy: ['frozen'],
+  peaks: ['mountains'],
+  nether: ['nether'],
+  deep_ocean: ['deep'],
   swamp: ['swamp'],
   desert: ['desert'],
   badlands: ['mesa'],
@@ -35,6 +38,15 @@ export const BEDROCK_BIOMES = {
 };
 
 function movement(m) {
+  if (m.water) {
+    // A sea monster: swims, never walks, and breaches to strike at ships.
+    return {
+      'minecraft:underwater_movement': { value: m.speed * 0.15 },
+      'minecraft:navigation.generic': { can_swim: true, can_walk: false, can_breach: true, can_sink: false, can_path_over_water: false, avoid_water: false },
+      'minecraft:movement.sway': { sway_amplitude: 0 },
+      'minecraft:behavior.random_swim': { priority: 7, speed_multiplier: 1.0, xz_dist: 16, y_dist: 6, interval: 40 },
+    };
+  }
   return {
     'minecraft:movement.basic': {},
     'minecraft:jump.static': {},
@@ -48,6 +60,8 @@ function damageSensor(m) {
   const triggers = [];
   if (m.traits.noFall) triggers.push({ cause: 'fall', deals_damage: 'no' });
   if (m.traits.undead) triggers.push({ cause: 'drowning', deals_damage: 'no' });
+  // Thunder is the gods' own (and Thor's lightning won't burn his friends).
+  if (m.god) triggers.push({ cause: 'lightning', deals_damage: 'no' }, { cause: 'fire', deals_damage: 'no' }, { cause: 'fire_tick', deals_damage: 'no' });
   return triggers.length ? { 'minecraft:damage_sensor': { triggers } } : {};
 }
 
@@ -73,7 +87,7 @@ const notPeaceful = { test: 'is_difficulty', operator: '!=', value: 'peaceful' }
 function targets(m) {
   const within = m.followRange ?? 16;
   let types = [];
-  if (m.kind === 'hostile') {
+  if (m.kind === 'hostile' || m.wild === 'hostile') {
     types = [
       { filters: { all_of: [fam('player'), notPeaceful] }, max_dist: within },
       { filters: { any_of: [fam('villager'), fam('wandering_trader'), fam('irongolem'), fam('viking_folk')] }, max_dist: 16 },
@@ -117,13 +131,20 @@ function companionGroups(m) {
 export function buildEntity(m) {
   const t = m.traits;
   const hostile = m.kind === 'hostile';
-  const folk = !hostile && !!m.attack;
-  const families = [m.id, NS, ...(hostile ? ['monster', 'viking_foe'] : []), ...(folk ? ['viking_folk'] : []), ...(t.undead ? ['undead'] : []), 'mob'];
+  const wildHostile = m.wild === 'hostile';
+  const folk = !hostile && !wildHostile && !!m.attack;
+  const extra = [...(m.jotunn ? ['jotunn'] : []), ...(m.god ? ['god'] : []), ...(t.undead ? ['undead'] : [])];
+  const families = [m.id, NS, ...(hostile ? ['monster', 'viking_foe'] : []), ...(folk ? ['viking_folk'] : []), ...extra, 'mob'];
   const groups = {};
   const events = {};
   const spawned = [];
   if (m.kind === 'companion') {
     Object.assign(groups, companionGroups(m));
+    if (wildHostile) {
+      // Wild, it is a monster that hunts you; bound (tamed), it is yours.
+      Object.assign(groups[group('wild')], { 'minecraft:type_family': { family: [m.id, NS, 'monster', 'viking_foe', ...extra, 'mob'] }, ...targets(m) });
+      groups[group('tame')]['minecraft:type_family'] = { family: [m.id, NS, ...extra, 'mob'] };
+    }
     events[group('on_tame')] = { remove: { component_groups: [group('wild')] }, add: { component_groups: [group('tame')] } };
     events[group('spawn_tame')] = { remove: { component_groups: [group('wild')] }, add: { component_groups: [group('tame')] } };
     spawned.push(group('wild'));
@@ -146,16 +167,18 @@ export function buildEntity(m) {
     'minecraft:nameable': {},
     'minecraft:physics': {},
     'minecraft:is_hidden_when_invisible': {},
-    'minecraft:breathable': t.undead ? { total_supply: 15, suffocate_time: 0, breathes_water: true, breathes_air: true } : { total_supply: 15, suffocate_time: 0 },
+    'minecraft:breathable': t.undead || m.water ? { total_supply: 15, suffocate_time: 0, breathes_water: true, breathes_air: true } : { total_supply: 15, suffocate_time: 0 },
     ...(t.burnsInDaylight ? { 'minecraft:burns_in_daylight': {} } : {}),
     'minecraft:pushable': { is_pushable: true, is_pushable_by_piston: true },
-    ...(m.kind !== 'companion' ? { 'minecraft:despawn': { despawn_from_distance: {} } } : {}),
+    ...(m.kind !== 'companion' && !m.god ? { 'minecraft:despawn': { despawn_from_distance: {} } } : {}),
     'minecraft:conditional_bandwidth_optimization': {},
     'minecraft:hurt_on_condition': { damage_conditions: [{ filters: { test: 'in_lava', subject: 'self' }, cause: 'lava', damage_per_tick: 4 }] },
     ...damageSensor(m),
     ...movement(m),
     ...attack(m),
-    ...targets(m),
+    ...(wildHostile ? {} : targets(m)),
+    ...(m.boss ? { 'minecraft:boss': { should_darken_sky: false, hud_range: 48 } } : {}),
+    ...(t.fireproof ? { 'minecraft:fire_immune': {} } : {}),
     ...(m.flees ? {
       'minecraft:behavior.avoid_mob_type': {
         priority: 4,
@@ -172,7 +195,7 @@ export function buildEntity(m) {
   return {
     format_version: '1.21.90',
     'minecraft:entity': {
-      description: { identifier: `${NS}:${m.id}`, spawn_category: hostile ? 'monster' : 'creature', is_spawnable: true, is_summonable: true },
+      description: { identifier: `${NS}:${m.id}`, spawn_category: hostile || wildHostile ? 'monster' : m.water ? 'water_creature' : 'creature', is_spawnable: true, is_summonable: true },
       ...(Object.keys(groups).length ? { component_groups: groups } : {}),
       components,
       ...(Object.keys(events).length ? { events } : {}),
@@ -192,12 +215,13 @@ function spawnCondition(m, s) {
     night: { 'minecraft:spawns_on_surface': {}, 'minecraft:brightness_filter': { min: 0, max: 7, adjust_for_weather: true } },
     day: { 'minecraft:spawns_on_surface': {}, 'minecraft:brightness_filter': { min: 8, max: 15, adjust_for_weather: false } },
     any: { 'minecraft:spawns_on_surface': {} },
+    water: { 'minecraft:spawns_underwater': {}, 'minecraft:height_filter': { min: 20, max: 58 } },
     underground: { 'minecraft:spawns_underground': {}, 'minecraft:brightness_filter': { min: 0, max: 7, adjust_for_weather: true }, 'minecraft:height_filter': { min: -63, max: 20 } },
   }[s.placement];
   if (!where) throw new Error(`${m.id}: unknown placement "${s.placement}"`);
   return {
     ...where,
-    ...(m.kind === 'hostile' ? { 'minecraft:difficulty_filter': { min: 'easy', max: 'hard' } } : {}),
+    ...(m.kind === 'hostile' || m.wild === 'hostile' ? { 'minecraft:difficulty_filter': { min: 'easy', max: 'hard' } } : {}),
     'minecraft:weight': { default: s.weight },
     'minecraft:herd': { min_size: s.group[0], max_size: s.group[1] },
     'minecraft:density_limit': { surface: 2, underground: 2 },
@@ -209,7 +233,7 @@ export function buildSpawnRules(m) {
   return {
     format_version: '1.8.0',
     'minecraft:spawn_rules': {
-      description: { identifier: `${NS}:${m.id}`, population_control: m.kind === 'hostile' ? 'monster' : 'animal' },
+      description: { identifier: `${NS}:${m.id}`, population_control: m.kind === 'hostile' || m.wild === 'hostile' ? 'monster' : 'animal' },
       conditions: m.spawn.map((s) => spawnCondition(m, s)),
     },
   };
@@ -313,6 +337,52 @@ export function buildStanding(c) {
         'minecraft:nameable': {},
         'minecraft:loot': { table: `loot_tables/entities/${NS}_${c.id}.json` },
         ...onlyPlayers(),
+      },
+    },
+  };
+}
+
+/**
+ * Thor's goat chariot: two seats, no gravity of its own and no input component. The
+ * script flies it (scripts/chariot.js): forward goes where the driver looks.
+ */
+export function buildChariot(c) {
+  const no = (cause) => ({ cause, deals_damage: 'no' });
+  return {
+    format_version: '1.21.90',
+    'minecraft:entity': {
+      description: { identifier: `${NS}:${c.id}`, is_spawnable: false, is_summonable: true },
+      components: {
+        'minecraft:type_family': { family: ['chariot', NS, 'inanimate'] },
+        'minecraft:collision_box': { width: c.size[0], height: c.size[1] },
+        'minecraft:health': { value: c.health, max: c.health },
+        'minecraft:physics': { has_gravity: false },
+        'minecraft:pushable': { is_pushable: false, is_pushable_by_piston: false },
+        'minecraft:knockback_resistance': { value: 1 },
+        'minecraft:rideable': {
+          seat_count: c.seats.length,
+          controlling_seat: 0,
+          crouching_skip_interact: true,
+          pull_in_entities: false,
+          family_types: ['player'],
+          interact_text: `action.interact.${NS}.ride`,
+          seats: c.seats.map((position) => ({ position, min_rider_count: 0, max_rider_count: c.seats.length, lock_rider_rotation: 0 })),
+        },
+        'minecraft:fire_immune': {},
+        'minecraft:breathable': { total_supply: 15, suffocate_time: 0, breathes_water: true, breathes_air: true },
+        'minecraft:damage_sensor': {
+          triggers: [
+            no('fall'), no('fly_into_wall'), no('suffocation'), no('drowning'), no('lightning'),
+            // Only players can break it (sneak and hit to pick it up, scripts/chariot.js).
+            { on_damage: { filters: { test: 'is_family', subject: 'other', operator: '!=', value: 'player' } }, deals_damage: 'no' },
+          ],
+        },
+        'minecraft:loot': { table: `loot_tables/entities/${NS}_${c.id}.json` },
+        'minecraft:nameable': {},
+        'minecraft:persistent': {},
+        'minecraft:conditional_bandwidth_optimization': {
+          default_values: { max_optimized_distance: 0, max_dropped_ticks: 0, use_motion_prediction_hints: true },
+        },
       },
     },
   };

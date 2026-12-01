@@ -1,4 +1,4 @@
-// Structure files for the longhouse, the ring fortress and the burial mound
+// Structure files for the longhouse, the ring fortress, the burial mound and Yggdrasil
 // (src/structures.mjs):
 // - Bedrock: a .mcstructure (little-endian NBT), placed by a world-generation feature.
 //   Features don't place entities, so marker blocks stand where the people are and call
@@ -124,7 +124,7 @@ const chest = (facing) => ({
 });
 
 /** The marker blocks on Bedrock (blocks/marker_<id>.json): one per kind of being (and the banner). */
-export const MARKED = ['viking_warrior', 'shieldmaiden', 'viking_jarl', 'draugr', 'raven_banner'];
+export const MARKED = ['viking_warrior', 'shieldmaiden', 'viking_jarl', 'draugr', 'raven_banner', 'odin', 'thor', 'idun'];
 export const markerId = (id) => `${NS}:marker_${id}`;
 
 const own = (name, states = {}, props) => ({ bedrock: [`${NS}:${name}`, states], java: [`${NS}:${name}`, props] });
@@ -154,6 +154,9 @@ const BLOCKS = {
   daub: own('wattle_and_daub'),
   carved: own('carved_planks'),
   runestone: own('runestone'),
+  bark: own('yggdrasil_bark'),
+  ygg_leaves: own('yggdrasil_leaves'),
+  water: { bedrock: ['minecraft:water', { liquid_depth: 0 }], java: ['minecraft:water', { level: '0' }] },
   lantern: { bedrock: ['minecraft:lantern', { hanging: no }], java: ['minecraft:lantern', { hanging: 'false', waterlogged: 'false' }] },
   soul_lantern: { bedrock: ['minecraft:soul_lantern', { hanging: no }], java: ['minecraft:soul_lantern', { hanging: 'false', waterlogged: 'false' }] },
   campfire: {
@@ -165,6 +168,7 @@ const BLOCKS = {
   ...Object.fromEntries(SIDES.map((f) => [`chest_${f}`, chest(f)])),
   ...Object.fromEntries(SIDES.map((f) => [`jarl_chest_${f}`, chest(f)])),
   ...Object.fromEntries(SIDES.map((f) => [`grave_chest_${f}`, chest(f)])),
+  ...Object.fromEntries(SIDES.map((f) => [`ygg_chest_${f}`, chest(f)])),
   // Shields hung against the wall on side `f` of their block (Bedrock: the direction
   // it was placed in; Java: the way its face looks, the other way).
   ...Object.fromEntries(DESIGNS.flatMap((d) => SIDES.map((f) => [`shield_${d}_${f}`, own(`${d}_wall_shield`, { 'minecraft:cardinal_direction': f }, { facing: OPPOSITE[f] })]))),
@@ -173,7 +177,7 @@ const BLOCKS = {
 };
 
 /** Which loot table each kind of chest is filled from (src/structures.mjs CHEST_TABLES). */
-const CHEST_LOOT = Object.fromEntries(SIDES.flatMap((f) => [[`chest_${f}`, 'longhouse'], [`jarl_chest_${f}`, 'jarl'], [`grave_chest_${f}`, 'grave']]));
+const CHEST_LOOT = Object.fromEntries(SIDES.flatMap((f) => [[`chest_${f}`, 'longhouse'], [`jarl_chest_${f}`, 'jarl'], [`grave_chest_${f}`, 'grave'], [`ygg_chest_${f}`, 'yggdrasil']]));
 
 function forEachBlock(layout, fn) {
   const [sx, sy, sz] = layout.size;

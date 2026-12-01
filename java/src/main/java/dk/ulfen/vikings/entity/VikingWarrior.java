@@ -8,6 +8,13 @@ import dk.ulfen.vikings.species.Species;
 import dk.ulfen.vikings.species.SpeciesRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.Item;
+import dk.ulfen.vikings.Vikings;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
@@ -27,7 +34,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The friendly Norsemen: the Warrior, the Shieldmaiden and the Jarl. They keep to their
+ * The friendly Norsemen - the Warrior, the Shieldmaiden and the Jarl - and the gods, who
+ * take offerings and give gifts, and Fenrir, hostile until he is bound with Gleipnir.
+ * The Norsemen: They keep to their
  * longhouses and fortresses and fight anything hostile that comes near. Give a warrior or
  * a shieldmaiden hacksilver to hire them: then they follow you, sit when told to (use them
  * with an empty hand) and fight at your side. The Jarl can't be hired, and rallies his
@@ -53,9 +62,79 @@ public class VikingWarrior extends TamableAnimal implements Being {
 		return false;
 	}
 
+	/** player -> game time of the last gift this god gave them */
+	private final java.util.Map<java.util.UUID, Long> gifts = new java.util.HashMap<>();
+
+	/**
+	 * An offering: if this god wants what the player holds (and hasn't given them a gift
+	 * lately), it takes it and gives a gift. Returns the item given, or null.
+	 */
+	public @Nullable ItemStack offer(ServerPlayer player, ItemStack held) {
+		Species.Gift gift = species().gift();
+		if (gift == null) return null;
+		long now = this.level().getGameTime();
+		Long last = this.gifts.get(player.getUUID());
+		Component name = this.getDisplayName();
+		if (last != null && now - last < gift.cooldown() * 20L) {
+			player.sendOverlayMessage(Component.translatable(Vikings.MOD_ID + ".gift.wait", name));
+			return null;
+		}
+		if (gift.wants() != null && !BuiltInRegistries.ITEM.getKey(held.getItem()).toString().equals(gift.wants())) {
+			Item wanted = BuiltInRegistries.ITEM.getValue(Identifier.parse(gift.wants()));
+			player.sendOverlayMessage(Component.translatable(Vikings.MOD_ID + ".gift.wants", name, wanted.getName(new ItemStack(wanted))));
+			return null;
+		}
+		if (gift.wants() != null) held.consume(1, player);
+		this.gifts.put(player.getUUID(), now);
+		int total = gift.gives().stream().mapToInt(Species.Given::weight).sum();
+		int roll = this.random.nextInt(total);
+		Species.Given given = gift.gives().get(gift.gives().size() - 1);
+		for (Species.Given g : gift.gives()) {
+			roll -= g.weight();
+			if (roll < 0) {
+				given = g;
+				break;
+			}
+		}
+		int n = given.min() + this.random.nextInt(given.max() - given.min() + 1);
+		ItemStack out = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(given.item())), n);
+		if (!player.getInventory().add(out.copy())) this.spawnAtLocation((ServerLevel) this.level(), out.copy());
+		this.level().playSound(null, this, SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 1.0F, 0.8F);
+		playAction("cast");
+		player.sendOverlayMessage(Component.translatable(Vikings.MOD_ID + ".gift", name));
+		return out;
+	}
+
+	/** Gleipnir holds only once this being (Fenrir) is weakened. */
+	public boolean canBind() {
+		Species.Bind b = species().bind();
+		return b != null && this.getHealth() <= this.getMaxHealth() * b.below();
+	}
+
 	@Override
 	public InteractionResult mobInteract(Player player, InteractionHand hand) {
 		ItemStack held = player.getItemInHand(hand);
+		if (species().gift() != null) {
+			if (player instanceof ServerPlayer sp) offer(sp, held);
+			return InteractionResult.SUCCESS;
+		}
+		if (!this.isTame() && species().bind() != null && isHireItem(held)) {
+			if (!canBind()) {
+				if (player instanceof ServerPlayer sp) sp.sendOverlayMessage(Component.translatable(Vikings.MOD_ID + ".bind.strong"));
+				return InteractionResult.FAIL;
+			}
+			held.consume(1, player);
+			if (this.level() instanceof ServerLevel) {
+				this.tame(player);
+				this.setTarget(null);
+				this.navigation.stop();
+				this.setPersistenceRequired();
+				this.level().broadcastEntityEvent(this, (byte) 7);
+				this.playSound(SoundEvents.ANVIL_LAND, 1.0F, 0.6F);
+				if (player instanceof ServerPlayer sp) sp.sendOverlayMessage(Component.translatable(Vikings.MOD_ID + ".bound"));
+			}
+			return InteractionResult.SUCCESS;
+		}
 		if (!this.isTame() && isHireItem(held)) {
 			held.consume(1, player);
 			if (this.level() instanceof ServerLevel) {
@@ -85,6 +164,24 @@ public class VikingWarrior extends TamableAnimal implements Being {
 	public boolean wantsToAttack(LivingEntity target, LivingEntity owner) {
 		if (target instanceof VikingWarrior w && w.isTame() && w.getOwner() == owner) return false;
 		return !(target instanceof TamableAnimal t && t.isTame() && t.getOwner() == owner);
+	}
+
+	/** The gods don't fear their own thunder. */
+	@Override
+	public void thunderHit(ServerLevel level, net.minecraft.world.entity.LightningBolt bolt) {
+		if (!species().god()) super.thunderHit(level, bolt);
+	}
+
+	@Override
+	public void startSeenByPlayer(ServerPlayer player) {
+		super.startSeenByPlayer(player);
+		logic().seenBy(player, true);
+	}
+
+	@Override
+	public void stopSeenByPlayer(ServerPlayer player) {
+		super.stopSeenByPlayer(player);
+		logic().seenBy(player, false);
 	}
 
 	@Override
@@ -147,7 +244,8 @@ public class VikingWarrior extends TamableAnimal implements Being {
 
 	@Override
 	public boolean removeWhenFarAway(double distance) {
-		return false;
+		// A wild Fenrir roams off; the rest stay at home.
+		return species().wildHostile() && !this.isTame() && !this.isPersistenceRequired();
 	}
 
 	@Override

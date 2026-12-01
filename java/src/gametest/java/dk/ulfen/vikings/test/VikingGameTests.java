@@ -20,6 +20,12 @@ import dk.ulfen.vikings.entity.HostileViking;
 import dk.ulfen.vikings.entity.Raven;
 import dk.ulfen.vikings.entity.ShipEntity;
 import dk.ulfen.vikings.entity.VikingWarrior;
+import dk.ulfen.vikings.entity.Serpent;
+import dk.ulfen.vikings.entity.Chariot;
+import dk.ulfen.vikings.entity.BeingLogic;
+import dk.ulfen.vikings.SerpentRising;
+import dk.ulfen.vikings.item.YggdrasilSeedItem;
+import net.minecraft.world.effect.MobEffectInstance;
 import dk.ulfen.vikings.item.LonghouseKitItem;
 import dk.ulfen.vikings.species.Gear;
 import dk.ulfen.vikings.species.ShipSpec;
@@ -64,7 +70,7 @@ public class VikingGameTests {
 		for (Species s : SpeciesRegistry.all()) {
 			Mob m = spawn(helper, s.id(), x % 8, 1 + (x / 8) * 4);
 			x += 2;
-			Class<?> expected = s.hostile() ? HostileViking.class : s.shoulder() ? Raven.class : VikingWarrior.class;
+			Class<?> expected = s.water() ? Serpent.class : s.hostile() ? HostileViking.class : s.shoulder() ? Raven.class : VikingWarrior.class;
 			if (!expected.isInstance(m)) helper.fail(s.id() + " is a " + m.getClass().getSimpleName());
 			if (Math.abs(m.getBbHeight() - s.height()) > 0.01F) helper.fail(s.id() + " is " + m.getBbHeight() + " tall, expected " + s.height());
 			if (Math.abs(m.getMaxHealth() - s.health()) > 0.01) helper.fail(s.id() + " has " + m.getMaxHealth() + " health");
@@ -235,6 +241,82 @@ public class VikingGameTests {
 	@GameTest(structure = "vikings:fortress", maxTicks = 60)
 	public void fortress(GameTestHelper helper) {
 		structure(helper, "fortress", 8, 4);
+	}
+
+	/** The gods take their offerings and give gifts, then make you wait. */
+	@GameTest(maxTicks = 40)
+	public void godsGiveGifts(GameTestHelper helper) {
+		var player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		VikingWarrior odin = spawn(helper, "odin", 2, 2);
+		if (odin.offer(player, new ItemStack(Items.DIRT)) != null) helper.fail("Odin took dirt");
+		ItemStack mead = new ItemStack(VikingRegistry.item("mead"), 4);
+		ItemStack gift = odin.offer(player, mead);
+		if (gift == null || gift.isEmpty()) helper.fail("Odin gave nothing for mead");
+		if (mead.getCount() != 3) helper.fail("Odin did not take the mead");
+		if (odin.offer(player, mead) != null) helper.fail("Odin gave a second gift at once");
+		VikingWarrior idun = spawn(helper, "idun", 4, 4);
+		if (idun.offer(player, new ItemStack(Items.BONE_MEAL)) == null) helper.fail("Idun gave nothing for bone meal");
+		helper.succeed();
+	}
+
+	/** Gleipnir won't hold Fenrir at full strength, but binds him once he is weakened. */
+	@GameTest(maxTicks = 40)
+	public void fenrirIsBound(GameTestHelper helper) {
+		var player = helper.makeMockServerPlayerInLevel();
+		VikingWarrior fenrir = spawn(helper, "fenrir", 3, 3);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VikingRegistry.item("gleipnir")));
+		fenrir.mobInteract(player, InteractionHand.MAIN_HAND);
+		if (fenrir.isTame()) helper.fail("Fenrir was bound at full strength");
+		fenrir.setHealth(fenrir.getMaxHealth() * 0.2F);
+		fenrir.mobInteract(player, InteractionHand.MAIN_HAND);
+		if (!fenrir.isTame() || !fenrir.isOwnedBy(player)) helper.fail("Gleipnir did not bind a weakened Fenrir");
+		helper.succeed();
+	}
+
+	/** Thor's thunder, Mjölnir's lightning, the fire giant's fire, the chariot's flight, Idun's apple. */
+	@GameTest(maxTicks = 60)
+	public void godlyPowers(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		VikingWarrior thor = spawn(helper, "thor", 2, 2);
+		HostileViking giant = spawn(helper, "frost_giant", 5, 5);
+		thor.setTarget(giant);
+		if (!thor.logic().thunder(level)) helper.fail("Thor called no thunder");
+		if (BeingLogic.strike(level, Vec3.atCenterOf(helper.absolutePos(new BlockPos(6, 1, 1)))) == null) helper.fail("No lightning");
+		if (!BeingLogic.hunted(thor.species(), giant)) helper.fail("Thor does not hunt giants");
+		HostileViking fire = spawn(helper, "fire_giant", 1, 5);
+		VikingWarrior maid = spawn(helper, "shieldmaiden", 3, 6);
+		fire.logic().afterHit(maid);
+		if (!maid.isOnFire()) helper.fail("The fire giant's blow did not burn");
+		if (!fire.fireImmune()) helper.fail("The fire giant burns");
+		Vec3 up = Chariot.target(new Vec3(0, 0.6, 0.8), 1, false);
+		if (!(up.y > 0 && up.z > 0)) helper.fail("The chariot does not fly where you look");
+		if (Chariot.target(new Vec3(0, -1, 0), 1, true).y != 0) helper.fail("The chariot digs in");
+		var player = helper.makeMockServerPlayerInLevel();
+		player.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 0));
+		ItemStack apple = new ItemStack(VikingRegistry.item("iduns_apple"));
+		apple.finishUsingItem(level, player);
+		if (player.hasEffect(MobEffects.POISON)) helper.fail("Idun's apple did not cure poison");
+		if (!player.hasEffect(MobEffects.ABSORPTION)) helper.fail("Idun's apple gave no absorption");
+		helper.succeed();
+	}
+
+	/** A Yggdrasil Seed grows the tree; deep water is measured for the serpent. */
+	@GameTest(maxTicks = 40)
+	public void seedAndSea(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos centre = helper.absolutePos(new BlockPos(4, 100, 4));
+		if (YggdrasilSeedItem.grow(level, centre) == null) helper.fail("No Yggdrasil template");
+		if (!level.getBlockState(centre.above(5)).is(VikingRegistry.BLOCKS.get("yggdrasil_bark"))) helper.fail("No trunk at the tree's middle: " + level.getBlockState(centre.above(5)));
+		for (int y = 1; y <= 3; y++) helper.setBlock(new BlockPos(2, y, 2), Blocks.WATER);
+		int d = SerpentRising.depth(level, helper.absolutePos(new BlockPos(2, 4, 2)));
+		if (d != 3) helper.fail("The water is " + d + " deep, not 3");
+		helper.succeed();
+	}
+
+	@GameTest(structure = "vikings:yggdrasil", maxTicks = 60)
+	public void yggdrasil(GameTestHelper helper) {
+		structure(helper, "yggdrasil", 3, 1);
 	}
 
 	@GameTest(structure = "vikings:mound", maxTicks = 60)

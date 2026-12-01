@@ -3,7 +3,8 @@
 // Icons are 16x16 pixel art drawn in code.
 //
 // Each item has a `kind` that both editions understand:
-//   basic, sword, shield, ship, flag, hat, drink, treat, kit.
+//   basic, sword, hammer (a sword that calls lightning), shield, ship, flag, hat, drink,
+//   apple (Idun's), chariot, kit (the longhouse) and tree (the Yggdrasil Seed).
 import { PNG } from 'pngjs';
 
 import { NS } from './lib/constants.mjs';
@@ -281,6 +282,150 @@ const ICONS = {
     '...DDDD.........',
     '................',
   ], { S: '#c8ccd4', W: '#f4f6fa', D: '#8a8e96' }],
+  mjolnir: [[
+    '................',
+    '..SSSSS.........',
+    '.SWWWWSS........',
+    '.SWSSSSSD.......',
+    '.SSSSSSSD.......',
+    '..DSSSSDD.......',
+    '....DDHD........',
+    '.......H........',
+    '........H.......',
+    '.........H......',
+    '..........H.....',
+    '...........H....',
+    '............L...',
+    '.............LL.',
+    '.............LL.',
+    '................',
+  ], { ...STEEL, L: '#c8962a' }],
+  gungnir: [[
+    '...............G',
+    '..............WG',
+    '.............WS.',
+    '............GS..',
+    '...........GG...',
+    '..........H.....',
+    '.........H......',
+    '........H.......',
+    '.......G........',
+    '......H.........',
+    '.....H..........',
+    '....H...........',
+    '...G............',
+    '..H.............',
+    '.H..............',
+    'H...............',
+  ], { ...STEEL, G: '#e8b830', H: '#8a6440' }],
+  iduns_apple: [[
+    '................',
+    '.......LB.......',
+    '......LLB.......',
+    '........B.......',
+    '....GGGGGGGG....',
+    '...GHHGGGGGGG...',
+    '..GHHGGGGGGGGD..',
+    '..GHGGGGGGGGGD..',
+    '..GGGGGGGGGGGD..',
+    '..GGGGGGGGGGDD..',
+    '..GGGGGGGGGDDD..',
+    '...GGGGGGGDDD...',
+    '....GGGGDDDD....',
+    '.....GG..DD.....',
+    '................',
+    '................',
+  ], { G: '#f0c830', H: '#fff4b0', D: '#c8962a', L: '#4a9a3a', B: '#6a4426' }],
+  gleipnir: [[
+    '................',
+    '.....WWWW.......',
+    '...WW....WW.....',
+    '..W........W....',
+    '..W.........W...',
+    '...W........W...',
+    '....WW......W...',
+    '......WWWWWW....',
+    '...........W....',
+    '..........W.....',
+    '.........W......',
+    '........W.......',
+    '.......WWW......',
+    '......W...W.....',
+    '................',
+    '................',
+  ], { W: '#e8f0ff' }],
+  giants_tooth: [[
+    '................',
+    '................',
+    '.....WWWWWW.....',
+    '....WWWWWWWW....',
+    '....WWWWWWWWD...',
+    '....WWWWWWWWD...',
+    '.....WWWWWWD....',
+    '.....WWWWWWD....',
+    '.....WWW.WWD....',
+    '.....WWW.WWD....',
+    '......WW..WD....',
+    '......WW..W.....',
+    '......W...W.....',
+    '................',
+    '................',
+    '................',
+  ], { W: '#e8e0cc', D: '#a8a08c' }],
+  serpent_scale: [[
+    '................',
+    '................',
+    '......GGGG......',
+    '....GGLLLLGG....',
+    '...GLLLLLLLLG...',
+    '..GLLLGGGGLLLG..',
+    '..GLLGGGGGGLLG..',
+    '..GLGGGGGGGGLG..',
+    '..GGGGGGGGGGGG..',
+    '...GGGGGGGGGG...',
+    '....GGGGGGGG....',
+    '.....GGGGGG.....',
+    '......GGGG......',
+    '.......GG.......',
+    '................',
+    '................',
+  ], { G: '#2e6a4a', L: '#5aa070' }],
+  goat_chariot: [[
+    '................',
+    '................',
+    '..H.H...........',
+    '.HHHHH..........',
+    '.WWWW.R.........',
+    '.WWWWWR.PPPPP...',
+    '.W.W.W.RPPPPP...',
+    '.W.W.W..PPPPP...',
+    '........BBBBBB..',
+    '.......B.....B..',
+    '......B..B....B.',
+    '......B.BBB...B.',
+    '......B..B....B.',
+    '.......B.....B..',
+    '........BBBBB...',
+    '................',
+  ], { H: '#4a3a2a', W: '#8a7a68', R: '#c8902a', P: '#9a1a1a', B: '#c8902a' }],
+  yggdrasil_seed: [[
+    '................',
+    '......LL........',
+    '.....LLLL.......',
+    '......LL........',
+    '.......B........',
+    '......SSSS......',
+    '.....SSSSSS.....',
+    '....SSGSSSSS....',
+    '....SGSSSSSS....',
+    '....SSSSSSSS....',
+    '....SSSSSSSD....',
+    '.....SSSSSDD....',
+    '......SSDDD.....',
+    '.......DD.......',
+    '................',
+    '................',
+  ], { L: '#4a9a3a', B: '#6a4426', S: '#8a6a3a', G: '#e8c040', D: '#5a4428' }],
   longhouse_kit: [[
     '................',
     '.......TT.......',
@@ -310,18 +455,28 @@ export const SWORDS = {
   seax: { damage: 5, speed: -1.6, durability: 300, tier: 'iron', repair: 'iron_ingot', enchant: 14 },
   spear: { damage: 7, speed: -2.6, durability: 350, tier: 'iron', repair: 'iron_ingot', enchant: 14 },
   ulfberht: { damage: 9, speed: -2.3, durability: 1800, tier: 'diamond', repair: 'iron_ingot', enchant: 22 },
+  gungnir: { damage: 12, speed: -2.4, durability: 3000, tier: 'diamond', repair: 'gold_ingot', enchant: 25 },
+  mjolnir: { damage: 14, speed: -3.0, durability: 3000, tier: 'diamond', repair: 'iron_block', enchant: 25 },
 };
+
+/** Mjölnir: use it and lightning strikes where you look, up to `range` blocks off. */
+export const THUNDER = { range: 48, cooldown: 2 };
 
 /** Mead: what drinking it does (both editions). */
 export const MEAD = { effects: [{ id: 'regeneration', seconds: 8, amplifier: 0 }, { id: 'strength', seconds: 45, amplifier: 0 }, { id: 'nausea', seconds: 5, amplifier: 0 }], hunger: 2 };
 
+/** Idun's Apple of youth: what eating it does (both editions); it also takes away every bad effect. */
+export const APPLE = { effects: [{ id: 'regeneration', seconds: 15, amplifier: 1 }, { id: 'absorption', seconds: 120, amplifier: 2 }, { id: 'health_boost', seconds: 300, amplifier: 1 }, { id: 'speed', seconds: 60, amplifier: 0 }], hunger: 6 };
+
 const NAMES = {
   bearded_axe: 'Bearded Axe', dane_axe: 'Dane Axe', seax: 'Seax', spear: 'Spear', ulfberht: 'Ulfberht Sword',
   mead: 'Mead', hacksilver: 'Hacksilver', longhouse_kit: 'Longhouse Kit',
+  gungnir: 'Gungnir', mjolnir: 'Mjölnir', iduns_apple: "Idun's Apple", gleipnir: 'Gleipnir', giants_tooth: "Giant's Tooth",
+  serpent_scale: 'Serpent Scale', goat_chariot: "Thor's Goat Chariot", yggdrasil_seed: 'Yggdrasil Seed',
 };
 
 export const items = [
-  ...Object.entries(SWORDS).map(([id, s]) => ({ id, kind: 'sword', name: NAMES[id], category: 'equipment', stack: 1, sword: s, icon: pixelIcon(...ICONS[id]) })),
+  ...Object.entries(SWORDS).map(([id, s]) => ({ id, kind: id === 'mjolnir' ? 'hammer' : 'sword', name: NAMES[id], category: 'equipment', stack: 1, sword: s, ...(id === 'mjolnir' ? { thunder: THUNDER } : {}), icon: pixelIcon(...ICONS[id]) })),
   ...SHIELDS.map((s) => ({ id: s.id, kind: 'shield', design: s.design, name: SHIELD_NAMES[s.design][0], category: 'equipment', stack: 1, icon: shieldPicture(s.design) })),
   ...Object.entries(HELMETS).map(([id, h]) => ({ id, kind: 'hat', name: h.name, category: 'equipment', stack: 1, hat: { armor: h.armor }, icon: pixelIcon(...ICONS[id]) })),
   ...SHIPS.map((s) => ({ id: s.id, kind: 'ship', name: s.name, category: 'equipment', stack: 1, icon: pixelIcon(...ICONS[s.id]) })),
@@ -329,6 +484,12 @@ export const items = [
   { id: 'mead', kind: 'drink', name: NAMES.mead, category: 'items', stack: 16, icon: pixelIcon(...ICONS.mead) },
   { id: 'hacksilver', kind: 'basic', name: NAMES.hacksilver, category: 'items', icon: pixelIcon(...ICONS.hacksilver) },
   { id: 'longhouse_kit', kind: 'kit', name: NAMES.longhouse_kit, category: 'items', stack: 16, icon: pixelIcon(...ICONS.longhouse_kit) },
+  { id: 'iduns_apple', kind: 'apple', name: NAMES.iduns_apple, category: 'items', stack: 16, icon: pixelIcon(...ICONS.iduns_apple) },
+  { id: 'gleipnir', kind: 'basic', name: NAMES.gleipnir, category: 'items', stack: 1, icon: pixelIcon(...ICONS.gleipnir) },
+  { id: 'giants_tooth', kind: 'basic', name: NAMES.giants_tooth, category: 'items', icon: pixelIcon(...ICONS.giants_tooth) },
+  { id: 'serpent_scale', kind: 'basic', name: NAMES.serpent_scale, category: 'items', icon: pixelIcon(...ICONS.serpent_scale) },
+  { id: 'goat_chariot', kind: 'chariot', name: NAMES.goat_chariot, category: 'equipment', stack: 1, icon: pixelIcon(...ICONS.goat_chariot) },
+  { id: 'yggdrasil_seed', kind: 'tree', name: NAMES.yggdrasil_seed, category: 'items', stack: 16, icon: pixelIcon(...ICONS.yggdrasil_seed) },
 ];
 
 export const itemById = Object.fromEntries(items.map((i) => [i.id, i]));
@@ -358,7 +519,7 @@ const shapeless = (id, ingredients, { result = own(id), count = 1, name = id } =
 });
 
 /** The dyes that paint a plain round shield into each design. */
-const SHIELD_DYES = { red_white: ['red_dye', 'white_dye'], swirl: ['blue_dye', 'white_dye'], raven: ['yellow_dye', 'black_dye'], green_cross: ['green_dye', 'yellow_dye'], raider: ['black_dye', 'red_dye'] };
+const SHIELD_DYES = { red_white: ['red_dye', 'white_dye'], swirl: ['blue_dye', 'white_dye'], raven: ['yellow_dye', 'black_dye'], green_cross: ['green_dye', 'yellow_dye'], raider: ['black_dye', 'red_dye'], serpent: [`${NS}:serpent_scale`, `${NS}:serpent_scale`] };
 const FLAG_WOOL = { raven_banner: ['white_wool', 'feather'], dragon_banner: ['red_wool', 'gold_ingot'], sun_banner: ['blue_wool', 'gold_nugget'] };
 
 export const recipes = [
@@ -383,6 +544,11 @@ export const recipes = [
   shaped('carved_planks', ['PPP', 'PFP', 'PPP'], { P: 'spruce_planks', F: 'flint' }, { count: 8 }),
   shapeless('runestone', ['stone', 'red_dye']),
   ...WALL_SHIELDS.map((d) => shapeless(`${d}_wall_shield`, [own(`${d}_shield`)])),
+  // Gleipnir, as the dwarves made it: the sound of a cat's step (wool), a woman's beard
+  // (string), the roots of a mountain (stone), a bear's sinews (leather), a fish's
+  // breath (cod), a bird's spittle (a feather) - and a giant's tooth to bind it.
+  shapeless('gleipnir', ['white_wool', 'string', 'stone', 'leather', 'cod', 'feather', own('giants_tooth')]),
+  shaped('goat_chariot', ['G G', 'PRP', 'B B'], { G: 'goat_horn', P: 'oak_planks', R: 'red_wool', B: 'copper_block' }),
   shaped('longhouse_kit', ['TTT', 'LDL', 'PPP'], { T: 'hay_block', L: 'spruce_log', D: 'spruce_door', P: 'spruce_planks' }),
 ];
 
@@ -395,7 +561,7 @@ export function buildItem(item) {
     'minecraft:display_name': { value: `item.${NS}:${item.id}.name` },
     'minecraft:max_stack_size': item.stack ?? 64,
   };
-  if (item.kind === 'sword') {
+  if (item.kind === 'sword' || item.kind === 'hammer') {
     const s = item.sword;
     c['minecraft:hand_equipped'] = { value: true };
     c['minecraft:damage'] = { value: s.damage - 1 };
@@ -419,6 +585,14 @@ export function buildItem(item) {
   }
   if (item.kind === 'flag') c['minecraft:entity_placer'] = { entity: `${NS}:${item.id}` };
   if (item.kind === 'hat') c['minecraft:wearable'] = { slot: 'slot.armor.head', protection: item.hat.armor };
+  if (item.kind === 'hammer') c['minecraft:cooldown'] = { category: `${NS}_thunder`, duration: item.thunder.cooldown };
+  if (item.kind === 'chariot') c['minecraft:entity_placer'] = { entity: `${NS}:${item.id}` };
+  if (item.kind === 'apple') {
+    c['minecraft:food'] = { nutrition: APPLE.hunger, saturation_modifier: 1.2, can_always_eat: true };
+    c['minecraft:use_animation'] = 'eat';
+    c['minecraft:use_modifiers'] = { use_duration: 1.6, movement_modifier: 0.35 };
+    c['minecraft:glint'] = { value: true };
+  }
   if (item.kind === 'drink') {
     c['minecraft:food'] = { nutrition: MEAD.hunger, saturation_modifier: 0.3, can_always_eat: true, using_converts_to: 'minecraft:glass_bottle' };
     c['minecraft:use_animation'] = 'drink';

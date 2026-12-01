@@ -18,7 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-/** The hostile ones: the Raiders, the Berserker and the Draugr. */
+/** The hostile ones: the Raiders, the Berserker, the Draugr and the jætter. */
 public class HostileViking extends Monster implements Being {
 	private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 	private @Nullable Species species;
@@ -63,6 +63,18 @@ public class HostileViking extends Monster implements Being {
 		boolean hurt = super.hurtServer(level, source, damage);
 		if (hurt) logic().onHurt(level);
 		return hurt;
+	}
+
+	@Override
+	public void startSeenByPlayer(net.minecraft.server.level.ServerPlayer player) {
+		super.startSeenByPlayer(player);
+		logic().seenBy(player, true);
+	}
+
+	@Override
+	public void stopSeenByPlayer(net.minecraft.server.level.ServerPlayer player) {
+		super.stopSeenByPlayer(player);
+		logic().seenBy(player, false);
 	}
 
 	@Override

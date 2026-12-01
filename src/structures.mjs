@@ -237,6 +237,93 @@ export function moundLayout() {
   return { size: [N, sy, N], at };
 }
 
+// ---------------------------------------------------------------- Yggdrasil
+
+/**
+ * Yggdrasil, the world tree: a huge ash with a trunk seven blocks across, roots that
+ * plunge into the ground, great branches and a crown of leaves high above. At its
+ * roots, the Well of Urd; and there the gods come: Odin, Thor and Idun.
+ */
+export const YGGDRASIL = {
+  size: [41, 0, 41],
+  skirt: 4,
+  clear: 52,
+  trunk: 3.4, // radius
+  top: 38, // where the crown is
+  bedrockChance: 900,
+  javaSpacing: 64,
+  javaSeparation: 24,
+  well: [28, 20], // x, z of the well's middle
+  chest: [20, 0, 26],
+  folk: [['odin', [14, 0, 26]], ['thor', [26, 0, 26]], ['idun', [20, 0, 29]]],
+  // How far ahead of you a Yggdrasil Seed grows it (its middle).
+  seedAhead: 24,
+};
+
+export function yggdrasilLayout() {
+  const Y = YGGDRASIL;
+  const [N, , ] = Y.size;
+  const S = Y.skirt, sy = S + Y.clear, c = (N - 1) / 2;
+  const folk = new Map(Y.folk.map(([id, [x, h, z]]) => [`${x},${h},${z}`, id]));
+  // Branches: [angle (degrees), height they leave the trunk, length, rise per block].
+  const branches = [[20, 22, 15, 0.45], [100, 26, 14, 0.5], [170, 20, 15, 0.4], [250, 24, 15, 0.45], [320, 28, 13, 0.55], [60, 31, 11, 0.6], [210, 32, 11, 0.6]];
+  // Roots: [angle, length] - they arch out of the trunk and down into the ground.
+  const roots = [[45, 15], [135, 14], [225, 15], [315, 14], [0, 11], [180, 11]];
+  const R = Y.trunk;
+  // Leaf clusters at the branch ends and the crown: [x, h, z, radius].
+  const clusters = [[c, Y.top, c, 9]];
+  const lines = [];
+  for (const [a, h0, len, rise] of branches) {
+    const dx = Math.cos((a * Math.PI) / 180), dz = Math.sin((a * Math.PI) / 180);
+    lines.push({ dx, dz, h0, len, rise, from: R - 1 });
+    clusters.push([c + dx * (R + len), h0 + len * rise + 1, c + dz * (R + len), 5.5]);
+  }
+  const rootLines = roots.map(([a, len]) => ({ dx: Math.cos((a * Math.PI) / 180), dz: Math.sin((a * Math.PI) / 180), len }));
+  const [wx, wz] = Y.well;
+  const at = (x, y, z) => {
+    const h = y - S;
+    const dx = x - c, dz = z - c;
+    const r = Math.hypot(dx, dz);
+    if (r > c + 0.5) return null;
+    const who = folk.get(`${x},${h},${z}`);
+    if (who) return `marker_${who}`;
+    if (x === Y.chest[0] && z === Y.chest[2] && h === 0) return 'ygg_chest_south';
+    // The Well of Urd: a round pool with a mossy stone rim.
+    const rw = Math.hypot(x - wx, z - wz);
+    if (rw < 2.6 && h < 0 && h >= -3) return 'water';
+    if (rw >= 2.6 && rw < 3.6 && (h === 0 || h === -1)) return h === 0 ? 'mossy' : 'stone';
+    // The trunk, flaring at the foot.
+    const flare = R + Math.max(0, 3 - h) * 0.6;
+    if (r < flare && h >= -S && h < Y.top) return 'bark';
+    // The roots: thick arcs out of the trunk, down into the ground.
+    for (const l of rootLines) {
+      const t = dx * l.dx + dz * l.dz;
+      if (t < R - 1 || t > R + l.len) continue;
+      const off = Math.hypot(dx - l.dx * t, dz - l.dz * t);
+      const k = (t - R) / l.len;
+      const rh = Math.round(3.5 * (1 - k * k) - 2.5 * k);
+      if (off < 1.6 - k * 0.6 && Math.abs(h - rh) <= 1) return 'bark';
+    }
+    // The branches.
+    for (const l of lines) {
+      const t = dx * l.dx + dz * l.dz;
+      if (t < l.from || t > R + l.len) continue;
+      const off = Math.hypot(dx - l.dx * t, dz - l.dz * t);
+      const bh = l.h0 + (t - R) * l.rise;
+      const thick = 1.4 - ((t - R) / l.len) * 0.7;
+      if (Math.hypot(off, h - bh) < thick) return 'bark';
+    }
+    // The leaves, a little ragged.
+    for (const [cx, ch, cz, cr] of clusters) {
+      const d = Math.hypot(x - cx, (h - ch) * 1.3, z - cz);
+      if (d < cr && (d < cr - 1.5 || hash(x, h, z) < 0.7)) return 'ygg_leaves';
+    }
+    if (h < 0) return h === -1 ? 'grass' : 'dirt';
+    return h < 4 ? 'air' : null;
+  };
+  return { size: [N, sy, N], at };
+}
+
 // ---------------------------------------------------------------- loot
 
 /** The chests' loot, for both editions: { table: { rolls, entries, always? } }. */
@@ -271,6 +358,18 @@ export const CHEST_TABLES = {
       { item: 'vikings:raven_banner', min: 1, max: 1, weight: 3 },
     ],
   },
+  yggdrasil: {
+    rolls: [4, 6],
+    always: [{ item: 'vikings:iduns_apple', min: 1, max: 2 }],
+    entries: [
+      { item: 'golden_apple', min: 1, max: 2, weight: 8 },
+      { item: 'vikings:mead', min: 2, max: 4, weight: 8 },
+      { item: 'experience_bottle', min: 3, max: 8, weight: 8 },
+      { item: 'vikings:gleipnir', min: 1, max: 1, weight: 3 },
+      { item: 'vikings:yggdrasil_seed', min: 1, max: 1, weight: 2 },
+      { item: 'enchanted_golden_apple', min: 1, max: 1, weight: 1 },
+    ],
+  },
   grave: {
     rolls: [4, 7],
     entries: [
@@ -297,6 +396,13 @@ export const KIT = { ahead: 3 };
  * night for each player in the Overworld; a raid comes with chance 1 in `chance`,
  * and then not again for that player for `cooldown` minutes.
  */
+/**
+ * The Midgard Serpent rises: checked every `every` seconds for each player aboard a
+ * ship over deep water (at least `depth` blocks); it comes with chance 1 in `chance`,
+ * `distance` blocks off, and not again for that player for `cooldown` minutes.
+ */
+export const SERPENT = { every: 60, chance: 20, cooldown: 30, depth: 12, distance: 24 };
+
 export const RAID = {
   every: 30, chance: 40, cooldown: 40,
   near: 22, far: 44, // how far from the player the ship lands

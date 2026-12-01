@@ -73,6 +73,20 @@ export const TEXTURES = {
     }
     return stone;
   }),
+  // Yggdrasil's bark: deep grey-brown furrows, faintly gold in the cracks.
+  yggdrasil_bark: paint((x, y) => {
+    const furrow = Math.abs(((x + Math.round(Math.sin(y * 0.7) * 1.2)) % 4 + 4) % 4 - 1.5) < 0.6;
+    const n = grain(x, y * 0.4, 9);
+    if (furrow) return n > 0.85 ? '#a8882a' : tone('#2e2620', 0.9 + n * 0.15);
+    return tone('#5a4a3a', 0.88 + n * 0.2);
+  }),
+  // Its leaves: green with a hint of gold, gaps to see through.
+  yggdrasil_leaves: paint((x, y) => {
+    const n = grain(x * 1.7, y * 1.7, 12);
+    if (n < 0.18) return null;
+    if (n > 0.9) return '#c8b040';
+    return tone('#3a7a32', 0.8 + n * 0.35);
+  }),
 };
 
 // ---------------------------------------------------------------- the blocks
@@ -82,7 +96,8 @@ export const WALL_SHIELDS = ['red_white', 'swirl', 'raven', 'green_cross'];
 for (const d of WALL_SHIELDS) TEXTURES[`${d}_wall_shield`] = shieldPicture(d);
 
 /**
- * kind: cube (full block), wall (a plate against a wall, on one of four sides).
+ * kind: cube (full block), leaves (a full block you can see through), wall (a plate
+ * against a wall, on one of four sides).
  * sound: Bedrock block sound; javaSound: the Java SoundType; color: map colour.
  */
 export const blocks = [
@@ -90,6 +105,8 @@ export const blocks = [
   { id: 'wattle_and_daub', name: 'Wattle and Daub', kind: 'cube', tex: 'wattle_and_daub', sound: 'gravel', javaSound: 'MUD_BRICKS', color: '#d8ccb0', hardness: 1.0 },
   { id: 'carved_planks', name: 'Carved Planks', kind: 'cube', tex: 'carved_planks', sound: 'wood', javaSound: 'WOOD', color: '#7a5230', hardness: 2.0 },
   { id: 'runestone', name: 'Runestone', kind: 'cube', tex: 'runestone', sound: 'stone', javaSound: 'STONE', color: '#8a8a8e', hardness: 2.5 },
+  { id: 'yggdrasil_bark', name: 'Yggdrasil Bark', kind: 'cube', tex: 'yggdrasil_bark', sound: 'wood', javaSound: 'WOOD', color: '#5a4a3a', hardness: 3.0 },
+  { id: 'yggdrasil_leaves', name: 'Yggdrasil Leaves', kind: 'leaves', tex: 'yggdrasil_leaves', sound: 'grass', javaSound: 'GRASS', color: '#3a7a32', hardness: 0.3 },
   ...WALL_SHIELDS.map((d) => ({
     id: `${d}_wall_shield`, design: d, name: `${SHIELD_NAMES[d][0]} (Wall)`, da: `${SHIELD_NAMES[d][1]} (væg)`, kind: 'wall', tex: `${d}_wall_shield`,
     box: [1, 1, 15, 15, 15, 16], sound: 'wood', javaSound: 'WOOD', color: '#7a5230', hardness: 0.5,
@@ -99,7 +116,7 @@ export const blocks = [
 export const blockById = Object.fromEntries(blocks.map((b) => [b.id, b]));
 
 /** Danish names of the blocks (the wall shields carry theirs). */
-export const DA_BLOCKS = { thatch: 'Stråtag', wattle_and_daub: 'Lerklinet flet', carved_planks: 'Udskårne planker', runestone: 'Runesten' };
+export const DA_BLOCKS = { thatch: 'Stråtag', wattle_and_daub: 'Lerklinet flet', carved_planks: 'Udskårne planker', runestone: 'Runesten', yggdrasil_bark: 'Yggdrasils bark', yggdrasil_leaves: 'Yggdrasils blade' };
 
 /** Which side of its block a plate (a wall shield) is fixed to -> its turn about y (Bedrock, degrees). */
 export const WALLS = { south: 0, east: 90, north: 180, west: 270 };
@@ -123,6 +140,10 @@ export function bedrockBlock(b) {
     components['minecraft:geometry'] = 'minecraft:geometry.full_block';
     components['minecraft:material_instances'] = { '*': tex(b.tex) };
     if (b.id === 'thatch') components['minecraft:flammable'] = { catch_chance_modifier: 60, destroy_chance_modifier: 20 };
+  } else if (b.kind === 'leaves') {
+    components['minecraft:geometry'] = 'minecraft:geometry.full_block';
+    components['minecraft:material_instances'] = { '*': tex(b.tex, 'alpha_test') };
+    components['minecraft:light_dampening'] = 1;
   } else if (isPlate(b)) {
     description.traits = { 'minecraft:placement_direction': { enabled_states: ['minecraft:cardinal_direction'] } };
     const [x0, y0, z0, x1, y1, z1] = b.box;
@@ -178,6 +199,8 @@ export function javaBlockFiles(b) {
   const models = {};
   let states;
   if (b.kind === 'cube') {
+    models[b.id] = { parent: 'minecraft:block/cube_all', textures: { all: jtex(b.tex) } };
+  } else if (b.kind === 'leaves') {
     models[b.id] = { parent: 'minecraft:block/cube_all', textures: { all: jtex(b.tex) } };
   } else if (isPlate(b)) {
     // Facing north (the plate's front), fixed to the wall to its south.

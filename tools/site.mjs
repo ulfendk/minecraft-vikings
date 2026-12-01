@@ -9,6 +9,7 @@ import { render, sheet } from './render.mjs';
 import { items } from '../src/items.mjs';
 import { blockName, itemName, LANGUAGES, NAMES, STRINGS } from '../src/i18n.mjs';
 import { FLAGS, SHIPS } from '../src/vessels.mjs';
+import { MONSTERS } from '../src/creatures/monsters.mjs';
 import { buildHats } from './build.mjs';
 import { blocks, TEXTURES } from '../src/blocks.mjs';
 import { SHIELDS, shieldPicture } from '../src/shields.mjs';
@@ -33,13 +34,20 @@ function upscale(buf, k) {
 }
 
 const { creatures, models, version } = await build({ quiet: true });
+
+/** Screen pixels per model pixel so a being fits its picture: `max` for small folk, smaller for giants and serpents. */
+function fit(id, max, room) {
+  const { min, max: hi } = models[id].geo.bounds;
+  const extent = Math.max(hi[1] - Math.min(0, min[1]), (hi[2] - min[2]) * 0.6, (hi[0] - min[0]) * 0.8);
+  return Math.min(max, room / extent);
+}
 await mkdir(join(OUT, 'img', 'beings'), { recursive: true });
 await mkdir(join(OUT, 'img', 'items'), { recursive: true });
 
 // Every being at the same scale, standing on the ground, plus the ships, the shields, the helmets and the banners.
 for (const m of creatures) {
   const { geo, texture } = models[m.id];
-  await writeFile(join(OUT, 'img', 'beings', `${m.id}.png`), render(geo.geometry, texture, { yaw: 35, size: 320, scale: m.size[1] < 1 ? 14 : 7, floor: true }));
+  await writeFile(join(OUT, 'img', 'beings', `${m.id}.png`), render(geo.geometry, texture, { yaw: 35, size: 320, scale: fit(m.id, 7, 230), floor: true }));
 }
 await mkdir(join(OUT, 'img', 'ships'), { recursive: true });
 for (const s of SHIPS) await writeFile(join(OUT, 'img', 'ships', `${s.id}.png`), render(models[s.id].geo.geometry, models[s.id].texture, { yaw: 130, pitch: 18, size: 480 }));
@@ -49,7 +57,8 @@ await writeFile(join(OUT, 'img', 'helmets.png'), sheet(Object.values(buildHats()
 for (const b of blocks) await writeFile(join(OUT, 'img', 'items', `${b.id}.png`), upscale(TEXTURES[b.tex], 4));
 // All of them side by side, for the README.
 const lineupCell = 240;
-await writeFile(join(OUT, 'img', 'lineup.png'), sheet(creatures.map((m) => render(models[m.id].geo.geometry, models[m.id].texture, { yaw: 35, size: lineupCell, scale: 4.2, floor: true })), { cols: 5, cell: lineupCell, background: [22, 38, 62, 255] }));
+await writeFile(join(OUT, 'img', 'lineup.png'), sheet(creatures.map((m) => render(models[m.id].geo.geometry, models[m.id].texture, { yaw: 35, size: lineupCell, scale: fit(m.id, 4.2, 190), floor: true })), { cols: 7, cell: lineupCell, background: [22, 38, 62, 255] }));
+await writeFile(join(OUT, 'img', 'chariot.png'), render(models.goat_chariot.geo.geometry, models.goat_chariot.texture, { yaw: 140, pitch: 18, size: 400 }));
 for (const item of items) await writeFile(join(OUT, 'img', 'items', `${item.id}.png`), upscale(item.icon, 4));
 await copyFile(join(RP, 'pack_icon.png'), join(OUT, 'img', 'icon.png'));
 await copyFile(join(RP, 'pack_icon.png'), join(OUT, 'favicon.png'));
@@ -70,18 +79,22 @@ function page(lang) {
   const home = `${INDEX_URL}${L.dir ? L.dir + '/' : ''}`;
   const names = NAMES[L.locale];
 
-  const beingHtml = creatures.map((m) => {
+  const isMythic = (m) => m.god || MONSTERS.includes(m);
+  const beingCard = (m) => {
+    const kind = m.god ? 'god' : m.wild === 'hostile' ? 'bound' : m.shoulder ? 'tame' : m.kind;
     const [where, what] = t.beings[m.id];
     return `
       <article class="card ${m.id}">
         <div class="portrait"><img src="${up}img/beings/${m.id}.png" alt="${esc(names[m.id])}" loading="lazy" width="320" height="320"></div>
         <div class="card-body">
-          <h3>${esc(names[m.id])} <span class="kind ${m.kind}">${esc(t.kinds[m.kind])}</span></h3>
+          <h3>${esc(names[m.id])} <span class="kind ${kind}">${esc(t.kinds[kind])}</span></h3>
           <p>${esc(what)}</p>
           <p class="meta"><b>${esc(t.whereLabel)}:</b> ${esc(where)}</p>
         </div>
       </article>`;
-  }).join('');
+  };
+  const beingHtml = creatures.filter((m) => !isMythic(m)).map(beingCard).join('');
+  const mythicHtml = creatures.filter(isMythic).map(beingCard).join('');
 
   const shipHtml = SHIPS.map((sh) => `
       <article class="card">
@@ -168,11 +181,17 @@ h3.edition { margin: 18px 0 10px; font: 700 1.15rem/1.2 system-ui, -apple-system
 .draugr .portrait, .berserker .portrait { background: linear-gradient(180deg, #0a1430 0, #2a3a6a 70%, #d8e0ea 70%); }
 .viking_raider .portrait { background: linear-gradient(180deg, #1a2a4a 0, #4a5a8a 70%, #d8c890 70%); }
 .raven .portrait { background: linear-gradient(180deg, #2a5a4a 0, #8ab0a0 70%, #3a5a3a 70%); }
+.odin .portrait, .thor .portrait, .idun .portrait { background: linear-gradient(180deg, #d8b860 0, #f4e4b0 70%, #6a8a3a 70%); }
+.frost_giant .portrait, .fenrir .portrait { background: linear-gradient(180deg, #2a3a5a 0, #8aa0c0 70%, #e8f0f8 70%); }
+.fire_giant .portrait { background: linear-gradient(180deg, #2a0a0a 0, #8a2a10 70%, #5a2018 70%); }
+.jormungandr .portrait { background: linear-gradient(180deg, #4a7aa8 0, #8ab8d8 40%, #1a4a6a 40%); }
 .ship { background: linear-gradient(180deg, #5a9ad8 0, #bcdcf0 62%, #2a5a8a 62%); }
 .ship img { width: 100%; height: auto; display: block; }
 .kind { font: 600 .75rem/1 system-ui, sans-serif; padding: 3px 8px; border-radius: 999px; vertical-align: middle; background: var(--chip); color: var(--muted); }
 .kind.hostile { background: #c0392b; color: #fff; }
-.kind.companion { background: #2f9a5a; color: #fff; }
+.kind.companion, .kind.tame { background: #2f9a5a; color: #fff; }
+.kind.god { background: #c8962a; color: #fff; }
+.kind.bound { background: #7a2a8a; color: #fff; }
 .showcase { display: block; margin: 0 auto 16px; max-width: 720px; width: 100%; }
 .card .meta { color: var(--muted); font-size: .95rem; }
 .card .drop { display: flex; align-items: center; gap: 8px; margin-bottom: 0; }
@@ -257,6 +276,18 @@ ${t.upgradeSteps.map((step) => `      <li>${step}</li>`).join('\n')}
     </div>
   </section>
 
+  <section id="gods">
+    <h2>${esc(t.godsTitle)}</h2>
+    <p class="lede">${esc(t.godsLede)}</p>
+    <div class="grid">${mythicHtml}
+    </div>
+  </section>
+
+  <section id="yggdrasil">
+    <h2>${esc(t.yggdrasilTitle)}</h2>
+    <p class="lede">${esc(t.yggdrasil)}</p>
+  </section>
+
   <section id="places">
     <h2>${esc(t.placesTitle)}</h2>
     <div class="features">
@@ -270,6 +301,7 @@ ${t.places.map(([title, text]) => `      <div class="feature"><h3>${esc(title)}<
     <img class="showcase" src="${up}img/shields.png" alt="" width="768" height="128" loading="lazy">
     <img class="showcase" style="max-width:600px" src="${up}img/helmets.png" alt="" width="600" height="200" loading="lazy">
     <img class="showcase" style="max-width:720px" src="${up}img/flags.png" alt="" width="720" height="240" loading="lazy">
+    <img class="showcase" style="max-width:400px" src="${up}img/chariot.png" alt="${esc(names.goat_chariot)}" width="400" height="400" loading="lazy">
     <div class="features">
 ${t.gear.map(([title, text]) => `      <div class="feature"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`).join('\n')}
     </div>

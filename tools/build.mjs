@@ -9,17 +9,18 @@ import { PNG } from 'pngjs';
 import { CREATURES } from '../src/creatures/index.mjs';
 import { FLAGS, MACHINES, SHIPS } from '../src/vessels.mjs';
 import { HELMETS } from '../src/helmets.mjs';
+import { chariot } from '../src/chariot.mjs';
 import { BLOCKING } from '../src/shields.mjs';
 import { bedrockBlock, bedrockGeometries, blocks, TEXTURES } from '../src/blocks.mjs';
-import { CHEST_TABLES, FORTRESS, fortressLayout, KIT, LONGHOUSE, longhouseLayout, MOUND, moundLayout, RAID } from '../src/structures.mjs';
+import { CHEST_TABLES, FORTRESS, fortressLayout, KIT, LONGHOUSE, longhouseLayout, MOUND, moundLayout, RAID, SERPENT, YGGDRASIL, yggdrasilLayout } from '../src/structures.mjs';
 import { animationFile } from '../src/lib/anim.mjs';
-import { BEDROCK_BIOMES, buildChestLoot, buildEntity, buildLoot, buildShip, buildSpawnRules, buildStanding } from '../src/lib/behavior.mjs';
+import { BEDROCK_BIOMES, buildChariot, buildChestLoot, buildEntity, buildLoot, buildShip, buildSpawnRules, buildStanding } from '../src/lib/behavior.mjs';
 import { buildAnimationControllers, buildClientEntity, buildEntitySounds, buildMachineClient, buildRenderController } from '../src/lib/client.mjs';
 import { MIN_ENGINE, NS, PACK_NAME, SCRIPT_SERVER_VERSION } from '../src/lib/constants.mjs';
 import { packIcon } from '../src/lib/icon.mjs';
 import { buildGeometry } from '../src/lib/model.mjs';
 import { glowMask, hasGlow, hex, paintTexture } from '../src/lib/texture.mjs';
-import { buildItem, items, MEAD, recipes, SWORDS } from '../src/items.mjs';
+import { APPLE, buildItem, items, MEAD, recipes, SWORDS, THUNDER } from '../src/items.mjs';
 import { langEntries, LOCALES } from '../src/i18n.mjs';
 import { MARKED, markerId, mcstructure } from './structure.mjs';
 import { buildJava } from './java.mjs';
@@ -69,7 +70,7 @@ function manifests(version) {
 }
 
 /** Geometry, texture (and glow mask) and animation file for each being and thing. */
-export function buildModels(models = [...CREATURES, ...MACHINES]) {
+export function buildModels(models = [...CREATURES, ...MACHINES, chariot]) {
   return Object.fromEntries(models.map((m) => {
     const geo = buildGeometry(`geometry.${NS}.${m.id}`, m.model);
     return [m.id, {
@@ -111,7 +112,8 @@ function scriptData() {
     id: m.id,
     kind: m.kind,
     power: m.power ?? null,
-    rally: m.rally, lookout: m.lookout, rage: m.rage, chill: m.chill,
+    rally: m.rally, lookout: m.lookout, rage: m.rage, chill: m.chill, burn: m.burn, thunder: m.thunder,
+    gift: m.gift ?? null, bind: m.bind ?? null, boss: !!m.boss, water: !!m.water, god: !!m.god,
     shield: m.shield ?? null,
     shoulder: !!m.shoulder,
     anims: Object.keys(m.anims),
@@ -120,13 +122,15 @@ function scriptData() {
   const gear = Object.fromEntries(items.map((i) => [`${NS}:${i.id}`, { id: i.id, kind: i.kind }]));
   const ships = Object.fromEntries(SHIPS.map((s) => [`${NS}:${s.id}`, { id: s.id, sea: s.sea, seats: s.seats.length, health: s.health, width: s.size[0] }]));
   return {
-    BEINGS: beings, GEAR: gear, SHIPS: ships, MEAD, SWORDS, BLOCKING, RAID, KIT,
+    BEINGS: beings, GEAR: gear, SHIPS: ships, MEAD, APPLE, SWORDS, THUNDER, BLOCKING, RAID, KIT, SERPENT,
+    CHARIOT: { id: chariot.id, airSpeed: chariot.airSpeed, ease: chariot.ease },
     FLAGS: FLAGS.map((f) => `${NS}:${f.id}`),
     MARKED,
     PLACES: {
       longhouse: { folk: LONGHOUSE.folk, chest: LONGHOUSE.chest, door: LONGHOUSE.door, skirt: LONGHOUSE.skirt, size: longhouseLayout().size },
       fortress: { folk: FORTRESS.folk, chest: FORTRESS.chest, skirt: FORTRESS.skirt, size: fortressLayout().size },
       mound: { folk: MOUND.folk, chest: MOUND.chest, skirt: MOUND.skirt, size: moundLayout().size },
+      yggdrasil: { folk: YGGDRASIL.folk, chest: YGGDRASIL.chest, skirt: YGGDRASIL.skirt, size: yggdrasilLayout().size, seedAhead: YGGDRASIL.seedAhead },
     },
   };
 }
@@ -158,6 +162,7 @@ const PLACES = {
   longhouse: { layout: longhouseLayout, spec: LONGHOUSE, biomes: ['plains', 'taiga'] },
   fortress: { layout: fortressLayout, spec: FORTRESS, biomes: ['plains', 'taiga', 'snowy'] },
   mound: { layout: moundLayout, spec: MOUND, biomes: ['plains', 'taiga', 'snowy', 'forest'] },
+  yggdrasil: { layout: yggdrasilLayout, spec: YGGDRASIL, biomes: ['plains', 'forest', 'taiga'] },
 };
 
 async function buildStructures() {
@@ -279,6 +284,12 @@ export async function build({ quiet = false } = {}) {
     await writeModel(s.id);
     await write(join(RP, 'entity', `${s.id}.entity.json`), buildMachineClient(s.id, s.anims, ['bob', { furled: `!${sailing}` }, { sail: sailing }], { scale: s.scale }));
   }
+  // Thor's goat chariot.
+  await write(join(BP, 'entities', `${chariot.id}.json`), buildChariot(chariot));
+  await dropsItself(chariot.id);
+  await writeModel(chariot.id);
+  await write(join(RP, 'entity', `${chariot.id}.entity.json`), buildMachineClient(chariot.id, chariot.anims, ['idle', { move: 'query.modified_move_speed > 0.05' }]));
+
   // The banners.
   for (const f of FLAGS) {
     await write(join(BP, 'entities', `${f.id}.json`), buildStanding(f));
@@ -323,7 +334,7 @@ export async function build({ quiet = false } = {}) {
   // Language
   const langs = {};
   for (const locale of LOCALES) {
-    const entries = langEntries(locale, { creatures: CREATURES, items, blocks, things: MACHINES, version: pkg.version });
+    const entries = langEntries(locale, { creatures: CREATURES, items, blocks, things: [...MACHINES, chariot], version: pkg.version });
     langs[locale] = entries;
     const text = entries.map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
     for (const pack of [BP, RP]) await write(join(pack, 'texts', `${locale}.lang`), text);
@@ -334,7 +345,7 @@ export async function build({ quiet = false } = {}) {
   await buildJava({ creatures: CREATURES, models, items, blocks, hats, recipes, langs, icon, OUT: join(ROOT, 'java', 'src', 'generated', 'resources') });
 
   if (!quiet) {
-    console.log(`Built ${PACK_NAME} ${pkg.version}: ${CREATURES.length} beings, ${MACHINES.length} things, ${items.length} items, ${blocks.length} blocks, ${recipes.length} recipes; Java resources in java/src/generated/resources`);
+    console.log(`Built ${PACK_NAME} ${pkg.version}: ${CREATURES.length} beings, ${MACHINES.length + 1} things, ${items.length} items, ${blocks.length} blocks, ${recipes.length} recipes; Java resources in java/src/generated/resources`);
   }
   return { creatures: CREATURES, models, version: pkg.version };
 }

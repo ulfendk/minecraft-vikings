@@ -31,6 +31,12 @@ export const SHIELD_DESIGNS = {
   green_cross: (u, v) => (Math.abs(u) < 0.16 || Math.abs(v) < 0.16 ? '#e8c040' : '#2e6a36'),
   // The raiders': black and red in eight wedges.
   raider: (u, v) => (Math.floor(((angle(u, v) + Math.PI) / (Math.PI * 2)) * 8) % 2 === 0 ? '#161414' : '#8a1418'),
+  // Scales of the Midgard Serpent, green and gleaming.
+  serpent: (u, v) => {
+    const row = Math.floor((v + 1) * 5), col = Math.floor((u + 1) * 5 + (row % 2) * 0.5);
+    const fu = (u + 1) * 5 + (row % 2) * 0.5 - col, fv = (v + 1) * 5 - row;
+    return fv < 0.25 || Math.abs(fu - 0.5) > 0.42 ? '#1a4a3a' : fv > 0.7 ? '#5aa070' : '#2e6a4a';
+  },
   // Bare limewood, unpainted.
   plain: (u, v) => (Math.round((u + 1) * 7) % 3 === 0 ? '#b88a56' : '#c89a64'),
 };
@@ -131,6 +137,7 @@ export const SHIELD_NAMES = {
   raven: ['Raven Shield', 'Ravneskjold'],
   green_cross: ['Green Cross Shield', 'Skjold med grønt kors'],
   raider: ['Raider Shield', 'Plyndrerskjold'],
+  serpent: ['Serpent Scale Shield', 'Slangeskælsskjold'],
 };
 
 /** Shields you can carry: the plain one, and the painted ones (a plain shield and dye). */

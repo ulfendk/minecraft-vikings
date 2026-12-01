@@ -25,6 +25,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -79,6 +80,12 @@ public final class BeingLogic {
 			.add(Attributes.ATTACK_DAMAGE, Math.max(1, s.attack()));
 	}
 
+	/** Does a being that hunts `s.hunts()` go after `target`? (Monsters, but not creepers; giants.) */
+	public static boolean hunted(Species s, LivingEntity target) {
+		if (s.hunts().contains("monster") && target instanceof Monster && !(target instanceof Creeper)) return true;
+		return s.hunts().contains("jotunn") && target instanceof Being b && b.species().jotunn();
+	}
+
 	/** Is this one of the friendly Vikings (the warriors, shieldmaidens and the Jarl)? */
 	public static boolean folk(Entity e) {
 		return e instanceof Being b && b.species().folk();
@@ -94,9 +101,13 @@ public final class BeingLogic {
 				targets.addGoal(1, new OwnerHurtByTargetGoal(tame));
 				targets.addGoal(2, new OwnerHurtTargetGoal(tame));
 				targets.addGoal(3, new HurtByTargetGoal(this.mob).setAlertOthers());
-				if (s.hunts()) {
-					targets.addGoal(4, new NearestAttackableTargetGoal<>(this.mob, Monster.class, 10, true, false,
-						(target, level) -> !(target instanceof Creeper) && target.distanceTo(this.mob) < 16));
+				if (!s.hunts().isEmpty()) {
+					targets.addGoal(4, new NearestAttackableTargetGoal<>(this.mob, Mob.class, 10, true, false,
+						(target, level) -> hunted(s, target) && target.distanceTo(this.mob) < 16));
+				}
+				if (s.wildHostile()) {
+					targets.addGoal(3, new NearestAttackableTargetGoal<>(this.mob, Player.class, 10, true, false, (target, level) -> !tame.isTame()));
+					targets.addGoal(4, new NearestAttackableTargetGoal<>(this.mob, AbstractVillager.class, 10, false, false, (target, level) -> !tame.isTame()));
 				}
 			} else {
 				goals.addGoal(2, new PanicGoal(this.mob, 1.3));
@@ -146,10 +157,52 @@ public final class BeingLogic {
 		return true;
 	}
 
-	/** After a hit: the Draugr's touch chills (slowness II). */
+	/** After a hit: the Draugr's and the Frost Giant's touch chills (slowness II); the Fire Giant's burns. */
 	public void afterHit(Entity target) {
 		Species.Chill c = s().chill();
 		if (c != null && target instanceof LivingEntity living) living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, c.seconds() * 20, 1), this.mob);
+		Species.Chill b = s().burn();
+		if (b != null) target.igniteForSeconds(b.seconds());
+	}
+
+	/** Thor calls down lightning on what he fights. Returns true if he did. */
+	public boolean thunder(ServerLevel level) {
+		Species.Thunder t = s().thunder();
+		LivingEntity target = this.mob.getTarget();
+		if (t == null || target == null || !target.isAlive() || this.rallyCooldown > 0) return false;
+		this.rallyCooldown = t.cooldown() * 20;
+		this.being.playAction("cast");
+		return strike(level, target.position()) != null;
+	}
+
+	/** A bolt of lightning at `at`. */
+	public static net.minecraft.world.entity.@org.jspecify.annotations.Nullable LightningBolt strike(ServerLevel level, Vec3 at) {
+		var bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+		if (bolt == null) return null;
+		bolt.snapTo(at);
+		level.addFreshEntity(bolt);
+		return bolt;
+	}
+
+	// ------------------------------------------------------------ boss bar
+
+	private net.minecraft.server.level.@org.jspecify.annotations.Nullable ServerBossEvent bossBar;
+
+	/** The boss bar (Fenrir's, the serpent's), or null for those who aren't bosses. */
+	public net.minecraft.server.level.@org.jspecify.annotations.Nullable ServerBossEvent bossBar() {
+		if (!s().boss()) return null;
+		if (this.bossBar == null) {
+			this.bossBar = new net.minecraft.server.level.ServerBossEvent(this.mob.getUUID(), this.mob.getDisplayName(),
+				net.minecraft.world.BossEvent.BossBarColor.RED, net.minecraft.world.BossEvent.BossBarOverlay.NOTCHED_10);
+		}
+		return this.bossBar;
+	}
+
+	public void seenBy(ServerPlayer p, boolean seen) {
+		var bar = bossBar();
+		if (bar == null) return;
+		if (seen && !(this.mob instanceof TamableAnimal t && t.isTame())) bar.addPlayer(p);
+		else bar.removePlayer(p);
 	}
 
 	/** Called when hurt: rally or rage. */
@@ -205,6 +258,12 @@ public final class BeingLogic {
 	}
 
 	public void tick(ServerLevel level) {
+		var bar = bossBar();
+		if (bar != null) {
+			bar.setProgress(this.mob.getHealth() / this.mob.getMaxHealth());
+			if (this.mob instanceof TamableAnimal t && t.isTame()) bar.removeAllPlayers();
+		}
+		if (this.mob.tickCount % 10 == 0 && "thunder".equals(s().power())) thunder(level);
 		if (this.rallyCooldown > 0) this.rallyCooldown--;
 		if (this.powerCooldown > 0) this.powerCooldown--;
 		else if (this.mob.tickCount % 10 == 0 && "lookout".equals(s().power())) lookout(level);

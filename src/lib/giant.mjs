@@ -230,6 +230,12 @@ export function hold(model, kind, { length = 18, twin = false, side = 'r' } = {}
     const bw = length > 12 ? 5 : 4;
     fore.cubes.push({ origin: [cx - 0.5, cy - bw + 1, cz - length + 1], size: [1, bw + 1, 2], mat: 'blade' });
     fore.cubes.push({ origin: [cx - 0.5, cy - bw, cz - length], size: [1, bw, 1], mat: 'blade' });
+  } else if (kind === 'hammer') {
+    // A short haft held up and forward, a heavy head across its end.
+    arm.rotation[0] = -40;
+    fore.rotation[0] = -25;
+    fore.cubes.push({ origin: [cx - 0.5, cy - 0.5, cz - length + 2], size: [1, 1, length + 1], mat: 'haft' });
+    fore.cubes.push({ origin: [cx - 1.5, cy - 3, cz - length - 1], size: [3, 6, 4], mat: 'blade' });
   } else if (kind === 'staff' || kind === 'spear') {
     arm.rotation[0] = -25;
     fore.rotation[0] = -30;

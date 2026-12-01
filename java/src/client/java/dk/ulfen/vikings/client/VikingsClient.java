@@ -13,6 +13,7 @@ public class VikingsClient implements ClientModInitializer {
 		VikingRegistry.TYPES.forEach((id, type) -> geo(type, id, SpeciesRegistry.get(id).glow(), 1, 0.4F));
 		VikingRegistry.SHIPS.forEach((id, type) -> geo(type, id, false, SpeciesRegistry.ship(id).scale(), SpeciesRegistry.ship(id).width() * 0.5F));
 		VikingRegistry.FLAGS.forEach((id, type) -> geo(type, id, false, 1, 0.2F));
+		geo(VikingRegistry.CHARIOT, "goat_chariot", false, 1, 0.8F);
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

@@ -25,8 +25,17 @@ public record Species(
 	@Nullable Lookout lookout,
 	@Nullable Rage rage,
 	@Nullable Chill chill,
+	@Nullable Chill burn,
+	@Nullable Thunder thunder,
 	@Nullable String shield,
-	boolean hunts,
+	List<String> hunts,
+	boolean god,
+	boolean jotunn,
+	boolean boss,
+	boolean water,
+	String wild,
+	@Nullable Bind bind,
+	@Nullable Gift gift,
 	@Nullable Tame tame,
 	boolean shoulder,
 	Traits traits,
@@ -44,9 +53,14 @@ public record Species(
 		return animations.contains(name);
 	}
 
-	/** A friendly Viking with a weapon: the warriors, the shieldmaidens and the Jarl. */
+	/** A friendly Viking (or god) with a weapon: the warriors, the shieldmaidens, the Jarl, Odin and Thor. */
 	public boolean folk() {
-		return !hostile() && attack > 0;
+		return !hostile() && !wildHostile() && attack > 0;
+	}
+
+	/** Hostile until tamed (bound): Fenrir. */
+	public boolean wildHostile() {
+		return "hostile".equals(wild);
 	}
 
 	/** Melee only, for now. */
@@ -58,11 +72,21 @@ public record Species(
 
 	public record Rage(int seconds, int cooldown) {}
 
+	public record Thunder(int cooldown) {}
+
+	/** Gleipnir holds Fenrir only below this share of his health. */
+	public record Bind(double below) {}
+
+	/** An offering: what the god wants (null: nothing), what it gives, and how often (seconds). */
+	public record Gift(@Nullable String wants, int cooldown, List<Given> gives) {}
+
+	public record Given(String item, int min, int max, int weight) {}
+
 	public record Chill(int seconds) {}
 
 	public record Tame(List<String> items, float chance) {}
 
-	public record Traits(boolean noFall, boolean undead, boolean burnsInDaylight) {}
+	public record Traits(boolean noFall, boolean undead, boolean burnsInDaylight, boolean fireproof) {}
 
 	public record Sounds(String ambient, String hurt, String death, String step, float pitchMin, float pitchMax, int interval) {}
 

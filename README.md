@@ -1,6 +1,6 @@
 # Vikings
 
-A Minecraft **Bedrock Edition** add-on and **Java Edition** (Fabric) mod of the Norsemen: sail a færing, a knarr or a dragon-headed longship, carry a painted round shield that really blocks, swing a bearded axe or a Dane axe, hire warriors and shieldmaidens with hacksilver, hold the line when raiders and berserkers come ashore, rob the draugr's burial mounds and find the Jarl in his Trelleborg-style ring fortress.
+A Minecraft **Bedrock Edition** add-on and **Java Edition** (Fabric) mod of the Norsemen and their myths: sail a færing, a knarr or a dragon-headed longship, carry a painted round shield that really blocks, swing a bearded axe or a Dane axe, hire warriors and shieldmaidens with hacksilver, hold the line when raiders and berserkers come ashore, rob the draugr's burial mounds, find the Jarl in his Trelleborg-style ring fortress – and meet Odin, Thor and Idun at the roots of Yggdrasil, fight the jætter, bind Fenrir and face the Midgard Serpent.
 
 **Download and info: https://ulfendk.github.io/minecraft-vikings/** (på dansk: https://ulfendk.github.io/minecraft-vikings/da/)
 
@@ -19,6 +19,19 @@ A Minecraft **Bedrock Edition** add-on and **Java Edition** (Fabric) mod of the 
 | Raven | Tameable (rotten flesh) | Taiga, snowy lands and forests | Follows you, croaks a warning when something hostile is near, and rides on your shoulder (sneak and use it) |
 
 Warriors, shieldmaidens, the Jarl and the raiders carry shields: now and then they catch a blow from the front on them.
+
+### Gods and monsters
+| Being | Kind | Where | What it does |
+| --- | --- | --- | --- |
+| Odin | God | At the roots of Yggdrasil | One eye, a wide-brimmed hat, Gungnir and his ravens. Bring him mead for a gift – now and then Gungnir |
+| Thor | God | At the roots of Yggdrasil | Mjölnir in his iron glove; fights giants and monsters and calls lightning down on them. Cooked mutton for a gift: mead, his goat chariot or Mjölnir |
+| Idun | God | At the roots of Yggdrasil | Bone meal for her trees, and she gives you her Apples of youth (sometimes a Yggdrasil Seed) |
+| Frost Giant | Hostile (jotunn) | Mountains | Four blocks tall; its blows chill you. Drops a Giant's Tooth |
+| Fire Giant | Hostile (jotunn) | The Nether | Flaming hair and a burning sword; its blows set you alight |
+| Fenrir | Boss, can be bound | Snowy lands at night (rare) | The great wolf. Weaken him and bind him with Gleipnir, and he follows and fights for you |
+| Jörmungandr | Boss | The deep sea | The Midgard Serpent; may rise under your ship far out at sea. Drops serpent scales |
+
+**Yggdrasil**, the world tree, is a huge ash (41 × 56 × 41 blocks) with arching roots, branches and a crown of leaves, the Well of Urd and a chest of gifts at its roots – and the gods. Very rare; a Yggdrasil Seed grows one in front of you. On Java: `/locate structure vikings:yggdrasil`.
 
 ### Ships
 | Ship | Seats | How it goes | Crafting |
@@ -48,6 +61,13 @@ The first seat is at the steering oar: W sets more sail, S takes it in, A and D 
 | Longhouse Kit | Builds a longhouse in front of you | Hay, spruce logs, a spruce door and planks |
 | Thatch, Wattle and Daub, Carved Planks, Runestone | Building blocks | Wheat; sticks, clay and dirt; spruce planks and flint; stone and red dye |
 | Wall Shields | Painted shields to hang on a wall | A painted shield |
+| Mjölnir | Hits hardest of all; use it and lightning strikes where you look | A gift from Thor |
+| Gungnir | Odin's spear, better than any sword | A gift from Odin |
+| Idun's Apple | Heals, shields and strengthens you, and takes away every bad effect | A gift from Idun |
+| Gleipnir | Binds a weakened Fenrir | Wool, string, stone, leather, a cod, a feather and a Giant's Tooth |
+| Thor's Goat Chariot | Two seats, two goats, and it flies where you look | Goat horns, planks, red wool and copper blocks – or from Thor |
+| Serpent Scale Shield | A round shield faced with the serpent's scales | A round shield and two serpent scales |
+| Yggdrasil Seed | Grows the world tree in front of you | From Idun |
 
 English and Danish texts.
 
@@ -85,15 +105,16 @@ cd java                       # Java edition (needs JDK 25; run `npm run build` 
 
 Each being is one spec in `src/creatures/`: its kind, stats, shield, power, hiring items, spawn rules, a body built with `src/lib/giant.mjs`, texture recipes and animations. The shields' designs are in `src/shields.mjs` and paint everything with a shield on it. The ships are in `src/vessels.mjs` and sail by the shared sea model `src/lib/sea.mjs` (ported line for line to `Sea.java`, checked against fixtures). The longhouse, the ring fortress and the burial mound (`src/structures.mjs`) are block layouts that `tools/structure.mjs` writes as a Bedrock `.mcstructure` (placed by a world-generation feature; marker blocks call up the people, since features can't place entities) and as a Java structure template (placed by a jigsaw structure, people included).
 
-On Bedrock the Script API in `src/packs/behavior_pack/scripts/` sails the ships (`ships.js`), blocks blows with shields (`shields.js`, cancelling the hurt before it lands), runs the powers, the raven and the markers (`crew.js`), and the raids and the Longhouse Kit (`raids.js`). On Java the same rules are in `ShipEntity`, `BeingLogic`, `VikingWarrior`, `HostileViking`, `Raven`, `Raids` and `LonghouseKitItem`; the shields are items with the vanilla `blocks_attacks` component.
+On Bedrock the Script API in `src/packs/behavior_pack/scripts/` sails the ships (`ships.js`), blocks blows with shields (`shields.js`, cancelling the hurt before it lands), runs the powers, the raven and the markers (`crew.js`), the raids and the Longhouse Kit (`raids.js`), the gods' gifts, Thor's thunder, Mjölnir, Idun's apple, Gleipnir and the Yggdrasil Seed (`gods.js`), the goat chariot (`chariot.js`) and the serpent's rising (`serpent.js`). On Java the same rules are in `ShipEntity`, `BeingLogic`, `VikingWarrior`, `HostileViking`, `Serpent`, `Raven`, `Chariot`, `Raids`, `SerpentRising`, `LonghouseKitItem`, `MjolnirItem` and `YggdrasilSeedItem`; the shields are items with the vanilla `blocks_attacks` component.
 
 | Path | What it is |
 | --- | --- |
-| `src/creatures/` | The seven beings |
+| `src/creatures/` | The fourteen beings: the Norsemen and the raven, the gods, the jætter, Fenrir and the serpent |
+| `src/chariot.mjs` | Thor's goat chariot |
 | `src/vessels.mjs` | The three ships and the banners |
 | `src/shields.mjs`, `src/helmets.mjs` | Shield designs and blocking numbers; the helmets |
 | `src/items.mjs`, `src/blocks.mjs` | Items, blocks (with painted textures), recipes and icons |
-| `src/structures.mjs` | The longhouse, the ring fortress, the burial mound, chest loot and raids |
+| `src/structures.mjs` | The longhouse, the ring fortress, the burial mound, Yggdrasil, chest loot, raids and the serpent's rising |
 | `src/i18n.mjs` | English and Danish texts for the game and the website |
 | `src/lib/` | Generators: body plans, model + UV packing, textures, animations, entity JSON, the sea model, pack icon |
 | `src/packs/` | Hand-written pack files, including the Script API code in `behavior_pack/scripts/` |

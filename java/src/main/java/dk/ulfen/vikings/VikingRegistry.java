@@ -8,7 +8,11 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import dk.ulfen.vikings.block.WallPlateBlock;
+import dk.ulfen.vikings.entity.Chariot;
 import dk.ulfen.vikings.entity.FlagEntity;
+import dk.ulfen.vikings.entity.Serpent;
+import dk.ulfen.vikings.item.MjolnirItem;
+import dk.ulfen.vikings.item.YggdrasilSeedItem;
 import dk.ulfen.vikings.entity.HostileViking;
 import dk.ulfen.vikings.entity.Raven;
 import dk.ulfen.vikings.entity.ShipEntity;
@@ -86,6 +90,7 @@ public final class VikingRegistry {
 	public static final Map<String, Item> SPAWN_EGGS = new LinkedHashMap<>();
 	public static final Map<String, Item> ITEMS = new LinkedHashMap<>();
 	public static final Map<String, Block> BLOCKS = new LinkedHashMap<>();
+	public static EntityType<Chariot> CHARIOT;
 
 	private VikingRegistry() {}
 
@@ -125,6 +130,10 @@ public final class VikingRegistry {
 			FLAGS.put(f.id(), type);
 		}
 
+		Rules.Chariot c = rules.chariot();
+		CHARIOT = entity("goat_chariot", EntityType.Builder.of(Chariot::new, MobCategory.MISC).sized(c.width(), c.height()).fireImmune().clientTrackingRange(10));
+		FabricDefaultAttributeRegistry.register(CHARIOT, Chariot.createAttributes());
+
 		registerBlocks();
 		registerItems();
 
@@ -140,15 +149,18 @@ public final class VikingRegistry {
 	}
 
 	private static void registerBeing(Species s) {
-		EntityType.Builder<? extends Mob> builder = s.hostile()
-			? EntityType.Builder.<HostileViking>of(HostileViking::new, MobCategory.MONSTER)
-			: s.shoulder()
-				? EntityType.Builder.<Raven>of(Raven::new, MobCategory.CREATURE)
-				: EntityType.Builder.<VikingWarrior>of(VikingWarrior::new, MobCategory.CREATURE);
-		builder.sized(s.width(), s.height()).eyeHeight(s.height() * 0.88F).clientTrackingRange(10);
+		EntityType.Builder<? extends Mob> builder = s.water()
+			? EntityType.Builder.<Serpent>of(Serpent::new, MobCategory.MONSTER)
+			: s.hostile()
+				? EntityType.Builder.<HostileViking>of(HostileViking::new, MobCategory.MONSTER)
+				: s.shoulder()
+					? EntityType.Builder.<Raven>of(Raven::new, MobCategory.CREATURE)
+					: EntityType.Builder.<VikingWarrior>of(VikingWarrior::new, s.wildHostile() ? MobCategory.MONSTER : MobCategory.CREATURE);
+		builder.sized(s.width(), s.height()).eyeHeight(s.height() * 0.88F).clientTrackingRange(s.boss() ? 16 : 10);
+		if (s.god() || s.traits().fireproof()) builder.fireImmune();
 		EntityType<? extends Mob> type = entity(s.id(), builder);
 		TYPES.put(s.id(), type);
-		FabricDefaultAttributeRegistry.register(type, s.hostile() ? HostileViking.createAttributes(s) : s.shoulder() ? Raven.createAttributes(s) : VikingWarrior.createAttributes(s));
+		FabricDefaultAttributeRegistry.register(type, s.water() ? Serpent.createAttributes(s) : s.hostile() ? HostileViking.createAttributes(s) : s.shoulder() ? Raven.createAttributes(s) : VikingWarrior.createAttributes(s));
 		registerSpawns(s, type);
 	}
 
@@ -166,6 +178,23 @@ public final class VikingRegistry {
 			.attributes(ItemAttributeModifiers.builder()
 				.add(Attributes.ARMOR, new AttributeModifier(id(id + "_armor"), armor, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.HEAD)
 				.build());
+	}
+
+	/** Idun's Apple: heals, shields and strengthens, and takes away every bad effect. */
+	private static Item.Properties apple() {
+		Rules.Mead r = SpeciesRegistry.rules().apple();
+		List<MobEffectInstance> effects = new ArrayList<>();
+		for (Rules.Effect e : r.effects()) {
+			Holder<net.minecraft.world.effect.MobEffect> effect = BuiltInRegistries.MOB_EFFECT.get(Identifier.withDefaultNamespace(e.id())).orElseThrow();
+			effects.add(new MobEffectInstance(effect, e.seconds() * 20, e.amplifier()));
+		}
+		List<Holder<net.minecraft.world.effect.MobEffect>> bad = new ArrayList<>();
+		for (var e : BuiltInRegistries.MOB_EFFECT.listElements().toList()) if (e.value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) bad.add(e);
+		Consumable eat = Consumable.builder().consumeSeconds(1.6F).animation(ItemUseAnimation.EAT).sound(SoundEvents.GENERIC_EAT)
+			.onConsume(new net.minecraft.world.item.consume_effects.RemoveStatusEffectsConsumeEffect(net.minecraft.core.HolderSet.direct(bad)))
+			.onConsume(new ApplyStatusEffectsConsumeEffect(effects)).build();
+		FoodProperties food = new FoodProperties.Builder().nutrition(r.hunger()).saturationModifier(1.2F).alwaysEdible().build();
+		return new Item.Properties().stacksTo(16).food(food, eat).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 	}
 
 	private static Item.Properties mead() {
@@ -197,6 +226,13 @@ public final class VikingRegistry {
 				case "ship" -> register(g.id(), props -> new ShipItem(() -> SHIPS.get(g.id()), props), p);
 				case "hat" -> register(g.id(), Item::new, hat(g.id(), g.hat().armor()));
 				case "drink" -> register(g.id(), Item::new, mead());
+				case "apple" -> register(g.id(), Item::new, apple());
+				case "hammer" -> {
+					Gear.Sword w = g.sword();
+					yield register(g.id(), props -> new MjolnirItem(g.thunder(), props), p.sword(ToolMaterial.DIAMOND, w.damage() - 1 - 3, w.speed()).durability(w.durability()));
+				}
+				case "chariot" -> register(g.id(), props -> new PlaceItem(() -> CHARIOT, props), p);
+				case "tree" -> register(g.id(), YggdrasilSeedItem::new, p);
 				default -> register(g.id(), Item::new, p);
 			};
 			ITEMS.put(g.id(), item);
@@ -244,6 +280,7 @@ public final class VikingRegistry {
 		for (BlockSpec b : SpeciesRegistry.blocks()) {
 			BlockBehaviour.Properties p = BlockBehaviour.Properties.of().mapColor(mapColor(b)).sound(soundType(b.sound())).strength(b.hardness(), b.hardness() * 3);
 			Function<BlockBehaviour.Properties, Block> factory = Block::new;
+			if (b.kind().equals("leaves")) p = p.noOcclusion().isViewBlocking((st, l, pos, box) -> false).isSuffocating((st, l, pos) -> false);
 			if (b.kind().equals("wall")) {
 				p = p.noOcclusion().noCollision().isViewBlocking((st, l, pos, box) -> false).isSuffocating((st, l, pos) -> false);
 				factory = props -> new WallPlateBlock(props, b.box());
@@ -259,9 +296,9 @@ public final class VikingRegistry {
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	private static void registerSpawns(Species s, EntityType<? extends Mob> type) {
-		SpawnPlacements.register((EntityType) type, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+		SpawnPlacements.register((EntityType) type, s.water() ? SpawnPlacementTypes.IN_WATER : SpawnPlacementTypes.ON_GROUND, s.water() ? Heightmap.Types.OCEAN_FLOOR : Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
 			(SpawnPlacements.SpawnPredicate) (t, level, reason, pos, random) -> checkSpawn(s, (EntityType<? extends Mob>) t, level, reason, pos, random));
-		MobCategory category = s.hostile() ? MobCategory.MONSTER : MobCategory.CREATURE;
+		MobCategory category = s.hostile() || s.wildHostile() ? MobCategory.MONSTER : MobCategory.CREATURE;
 		for (Species.Spawn sp : s.spawn()) {
 			Predicate<BiomeSelectionContext> where = sp.biomes().stream().map(VikingRegistry::biomes).reduce(Predicate::or).orElse(c -> false);
 			BiomeModifications.addSpawn(where, category, type, sp.weight(), sp.min(), sp.max());
@@ -271,16 +308,20 @@ public final class VikingRegistry {
 	/** A spawn is allowed if any of the species' spawn entries allows it here (biome and placement). */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	private static boolean checkSpawn(Species s, EntityType<? extends Mob> type, ServerLevelAccessor level, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
-		if (s.hostile() && level.getDifficulty() == Difficulty.PEACEFUL) return false;
+		boolean hostile = s.hostile() || s.wildHostile();
+		if (hostile && level.getDifficulty() == Difficulty.PEACEFUL) return false;
+		// The bosses are rare: most chances to spawn one are let go.
+		if (s.boss() && reason == EntitySpawnReason.NATURAL && random.nextInt(8) != 0) return false;
 		boolean spawner = reason == EntitySpawnReason.SPAWNER || reason == EntitySpawnReason.TRIAL_SPAWNER;
 		Holder<Biome> biome = level.getBiome(pos);
 		EntityType raw = type;
 		for (Species.Spawn sp : s.spawn()) {
 			if (!spawner && sp.biomes().stream().noneMatch(b -> inBiome(biome, b))) continue;
 			boolean ok = switch (sp.placement()) {
-				case "night" -> s.hostile() ? Monster.checkMonsterSpawnRules(raw, level, reason, pos, random) : level.getRawBrightness(pos, 0) <= 7;
+				case "night" -> hostile ? Monster.checkMonsterSpawnRules(raw, level, reason, pos, random) : level.getRawBrightness(pos, 0) <= 7;
 				case "day" -> Mob.checkMobSpawnRules(raw, level, reason, pos, random) && level.getRawBrightness(pos, 0) > 8;
-				case "any" -> s.hostile() ? Monster.checkAnyLightMonsterSpawnRules(raw, level, reason, pos, random) : Mob.checkMobSpawnRules(raw, level, reason, pos, random);
+				case "any" -> hostile ? Monster.checkAnyLightMonsterSpawnRules(raw, level, reason, pos, random) : Mob.checkMobSpawnRules(raw, level, reason, pos, random);
+				case "water" -> level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) && pos.getY() < level.getSeaLevel() - 6;
 				default -> false;
 			};
 			if (ok) return true;
@@ -296,6 +337,9 @@ public final class VikingRegistry {
 		BIOMES.put("plains", List.of(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS));
 		BIOMES.put("jungle", List.of(BiomeTags.IS_JUNGLE));
 		BIOMES.put("taiga", List.of(BiomeTags.IS_TAIGA));
+		BIOMES.put("peaks", List.of(BiomeTags.IS_MOUNTAIN));
+		BIOMES.put("nether", List.of(BiomeTags.IS_NETHER));
+		BIOMES.put("deep_ocean", List.of(BiomeTags.IS_DEEP_OCEAN));
 		BIOMES.put("snowy", List.of(Biomes.SNOWY_PLAINS, Biomes.SNOWY_TAIGA, Biomes.ICE_SPIKES, Biomes.GROVE, Biomes.SNOWY_SLOPES));
 		BIOMES.put("beach", List.of(BiomeTags.IS_BEACH));
 		BIOMES.put("ocean", List.of(BiomeTags.IS_OCEAN));

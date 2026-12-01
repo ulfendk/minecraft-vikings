@@ -11,5 +11,6 @@ public class Vikings implements ModInitializer {
 		SpeciesRegistry.load();
 		VikingRegistry.register();
 		Raids.register();
+		SerpentRising.register();
 	}
 }
