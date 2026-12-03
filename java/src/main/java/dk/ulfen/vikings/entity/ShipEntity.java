@@ -115,12 +115,21 @@ public class ShipEntity extends Mob implements GeoEntity {
 		return this.level().getFluidState(BlockPos.containing(this.getX(), this.getY() + dy, this.getZ())).is(FluidTags.WATER);
 	}
 
+	/** Is there land under the bow (dir 1) or the stern (dir -1)? */
+	public boolean landAt(int dir) {
+		for (double[] p : Sea.hullPoints(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.spec.reach(), dir)) {
+			BlockPos pos = BlockPos.containing(p[0], p[1], p[2]);
+			if (!this.level().getBlockState(pos).getCollisionShape(this.level(), pos).isEmpty()) return true;
+		}
+		return false;
+	}
+
 	public Sea.Env environment() {
 		boolean inWater = water(0.05);
 		boolean floating = water(-0.05) && !inWater;
 		BlockState below = this.level().getBlockState(BlockPos.containing(this.getX(), this.getY() - 0.05, this.getZ()));
 		boolean grounded = !below.isAir() && below.getFluidState().isEmpty();
-		return new Sea.Env(floating, inWater, grounded, Sea.wind(this.level().getGameTime()));
+		return new Sea.Env(floating, inWater, grounded, landAt(1), landAt(-1), Sea.wind(this.level().getGameTime()));
 	}
 
 	private void sail(ServerLevel level) {

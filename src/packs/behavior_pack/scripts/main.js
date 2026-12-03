@@ -1,7 +1,7 @@
 import { BlockVolume, ItemStack, system, world } from '@minecraft/server';
 import { BEINGS, CHARIOT, FLAGS, ITEMS, PLACES, SHIPS } from './data.js';
 import { initial, step } from './sea.js';
-import { setupShips } from './ships.js';
+import { sail, setupShips } from './ships.js';
 import { rage, rally, setupCrew } from './crew.js';
 import { inFront, setupShields, testing as shieldTest, wouldBlock } from './shields.js';
 import { buildLonghouse, findLanding, raid, setupRaids } from './raids.js';
@@ -169,7 +169,35 @@ function structureTest() {
   }, 20);
 }
 
+/**
+ * Used by tools/bds-test.sh: `scriptevent vikings:ramtest` drives a longship at full sail
+ * at a stone shore for 15 seconds and checks it stopped with its bow at the land, not in it.
+ */
+function ramTest() {
+  const dim = world.getDimension('overworld');
+  dim.fillBlocks(new BlockVolume({ x: -60, y: -62, z: 30 }, { x: -30, y: -61, z: 50 }), 'minecraft:water');
+  dim.fillBlocks(new BlockVolume({ x: -29, y: -62, z: 30 }, { x: -20, y: -58, z: 50 }), 'minecraft:stone');
+  const ship = dim.spawnEntity(`${NS}:longship`, { x: -50.5, y: -60, z: 40.5 });
+  ship.setRotation({ x: 0, y: -90 });
+  let t = 0;
+  const run = system.runInterval(() => {
+    if (!ship.isValid) {
+      system.clearRun(run);
+      return console.log(`${LOG} ramtest FAIL: the ship is gone after ${t} ticks`);
+    }
+    safely(() => sail(ship, { fwd: 1, side: 0, pilot: true }));
+    if (++t < 300) return;
+    system.clearRun(run);
+    const { x, y, z } = ship.location;
+    // The bow stops at the shore (x -29), not inside it.
+    const ok = [x, y, z].every(Number.isFinite) && x + SHIPS[`${NS}:longship`].reach < -28.4 && x > -45;
+    console.log(ok ? `${LOG} ramtest PASS at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}` : `${LOG} ramtest FAIL at ${x} ${y} ${z}`);
+    safely(() => ship.remove());
+  }, 1);
+}
+
 system.afterEvents.scriptEventReceive.subscribe((event) => {
+  if (event.id === `${NS}:ramtest`) safely(ramTest);
   if (event.id === `${NS}:selftest`) safely(selfTest);
   if (event.id === `${NS}:structuretest`) safely(structureTest);
 });

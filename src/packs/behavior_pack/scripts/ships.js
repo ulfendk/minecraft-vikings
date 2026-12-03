@@ -3,7 +3,7 @@
 // no gravity and no input component of their own. Also: picking a ship up (sneak and
 // hit it).
 import { ItemStack, system, world } from '@minecraft/server';
-import { compass, initial, kmh, step, wind } from './sea.js';
+import { compass, hullPoints, initial, kmh, step, wind } from './sea.js';
 import { SHIPS } from './data.js';
 import { blockAt, forEachDimension, isCreative, isWater, NS, safely, tell } from './util.js';
 
@@ -33,14 +33,24 @@ function readInput(pilot) {
   }
 }
 
-/** Where the ship is: afloat, pushed under, aground or in the air. */
+/** Is there something solid (land, not water or grass) at this point? */
+const solid = (b) => !!b && !b.isAir && !b.isLiquid && (safely(() => b.isSolid) ?? true);
+
+/** Is there land under the bow (dir 1) or the stern (dir -1)? */
+export function landAt(e, dir) {
+  const { x, y, z } = e.location;
+  const reach = SHIPS[e.typeId]?.reach ?? 1;
+  return hullPoints(x, y, z, e.getRotation().y, reach, dir).some((p) => solid(blockAt(e.dimension, p.x, p.y, p.z)));
+}
+
+/** Where the ship is: afloat, pushed under, aground or in the air; and land at the bow or stern. */
 export function environment(e) {
   const { x, y, z } = e.location;
   const below = blockAt(e.dimension, x, y - 0.05, z);
   const inWater = isWater(blockAt(e.dimension, x, y + 0.05, z));
   const floating = isWater(below) && !inWater;
   const grounded = !!below && !below.isAir && !below.isLiquid;
-  return { floating, inWater, grounded, wind: wind(world.getAbsoluteTime()) };
+  return { floating, inWater, grounded, ahead: landAt(e, 1), astern: landAt(e, -1), wind: wind(world.getAbsoluteTime()) };
 }
 
 export function sail(e, input) {

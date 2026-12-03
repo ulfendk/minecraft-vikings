@@ -22,7 +22,12 @@ public final class Sea {
 		}
 	}
 
-	public record Env(boolean floating, boolean inWater, boolean grounded, Wind wind) {}
+	/** Where the ship is; `ahead`/`astern`: land under the bow/stern, where she stops dead. */
+	public record Env(boolean floating, boolean inWater, boolean grounded, boolean ahead, boolean astern, Wind wind) {
+		public Env(boolean floating, boolean inWater, boolean grounded, Wind wind) {
+			this(floating, inWater, grounded, false, false, wind);
+		}
+	}
 
 	public record Step(State state, double vx, double vy, double vz) {}
 
@@ -65,6 +70,7 @@ public final class Sea {
 		double accel = env.grounded() && !env.floating() ? 0.2 : spec.accel();
 		speed += (target - speed) * accel;
 		if (Math.abs(speed) < 0.0005 && target == 0) speed = 0;
+		if ((env.ahead() && speed > 0) || (env.astern() && speed < 0)) speed = 0;
 		double steer = 0.25 + 0.75 * Math.min(1, Math.abs(speed) / spec.top());
 		yaw = wrap(yaw - side * spec.turn() * steer * (speed < 0 ? -1 : 1));
 		double vy;
@@ -87,5 +93,13 @@ public final class Sea {
 
 	public static double yawTo(double x0, double z0, double x1, double z1) {
 		return round(Math.atan2(-(x1 - x0), z1 - z0) / DEG);
+	}
+
+	/** The points to feel for land at, ahead of (dir 1) or behind (dir -1) the ship (sea.mjs hullPoints). */
+	public static java.util.List<double[]> hullPoints(double x, double y, double z, double yaw, double reach, int dir) {
+		double fx = -Math.sin(yaw * DEG) * dir, fz = Math.cos(yaw * DEG) * dir;
+		java.util.List<double[]> out = new java.util.ArrayList<>();
+		for (double k : new double[] { 0.55, 1 }) for (double dy : new double[] { 0.3, 1.3 }) out.add(new double[] { x + fx * reach * k, y + dy, z + fz * reach * k });
+		return out;
 	}
 }

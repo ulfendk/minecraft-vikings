@@ -43,10 +43,12 @@ export const initial = (yaw = 0) => ({ yaw: round(yaw), speed: 0, sail: 0, vy: 0
 /**
  * One tick. `s`: { yaw, speed, sail (0..1), vy }. `input`: { fwd: -1/0/1, side: -1/0/1 (1 = left) }.
  * `spec`: the ship's sea numbers { top, accel, turn, rowed, reverse }.
- * `env`: { floating, inWater, grounded, wind: { yaw, strength } }:
+ * `env`: { floating, inWater, grounded, ahead, astern, wind: { yaw, strength } }:
  *   floating - its waterline is at the surface (water just under it)
  *   inWater  - pushed under: it rises
  *   grounded - on land (a beached ship barely moves)
+ *   ahead / astern - land under the bow / the stern: she stops dead rather than run
+ *            her hull (and the crew sitting there) into it
  * Returns the next state and the velocity { vx, vy, vz }.
  */
 export function step(s, input, spec, env) {
@@ -67,6 +69,7 @@ export function step(s, input, spec, env) {
   const accel = env.grounded && !env.floating ? 0.2 : spec.accel;
   speed += (target - speed) * accel;
   if (Math.abs(speed) < 0.0005 && target === 0) speed = 0;
+  if ((env.ahead && speed > 0) || (env.astern && speed < 0)) speed = 0;
   // A ship turns with its rudder: hardly at all when still, best at speed.
   const steer = 0.25 + 0.75 * Math.min(1, Math.abs(speed) / spec.top);
   yaw = wrap(yaw - side * spec.turn * steer * (speed < 0 ? -1 : 1));
@@ -89,3 +92,14 @@ export function compass(yaw) {
 
 /** The yaw of the direction from (x0, z0) to (x1, z1). */
 export const yawTo = (x0, z0, x1, z1) => round(Math.atan2(-(x1 - x0), z1 - z0) / DEG);
+
+/**
+ * The points to feel for land at: `reach` blocks ahead of (dir 1) or behind (dir -1) a
+ * ship at (x, z) heading `yaw`, and half way there; each at its waterline and a block up.
+ */
+export function hullPoints(x, y, z, yaw, reach, dir) {
+  const fx = -Math.sin(yaw * DEG) * dir, fz = Math.cos(yaw * DEG) * dir;
+  const out = [];
+  for (const k of [0.55, 1]) for (const dy of [0.3, 1.3]) out.push({ x: x + fx * reach * k, y: y + dy, z: z + fz * reach * k });
+  return out;
+}

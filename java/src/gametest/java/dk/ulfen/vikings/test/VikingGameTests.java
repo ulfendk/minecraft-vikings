@@ -110,14 +110,39 @@ public class VikingGameTests {
 		helper.succeed();
 	}
 
-	/** A longship on water sails ahead with full sail. */
+	/** A longship on open water (a pool well longer than she is) sails ahead with full sail. */
 	@GameTest(maxTicks = 200)
 	public void longshipSails(GameTestHelper helper) {
-		for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.WATER);
-		ShipEntity ship = helper.spawn(VikingRegistry.SHIPS.get("longship"), new BlockPos(4, 2, 4));
+		BlockPos corner = helper.absolutePos(new BlockPos(-20, 30, -20));
+		for (int x = 0; x < 48; x++) for (int z = 0; z < 48; z++) {
+			helper.getLevel().setBlock(corner.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2);
+			helper.getLevel().setBlock(corner.offset(x, 1, z), Blocks.WATER.defaultBlockState(), 2);
+		}
+		ShipEntity ship = helper.spawn(VikingRegistry.SHIPS.get("longship"), new BlockPos(4, 32, 4));
 		Vec3 start = ship.position();
 		ship.testInput = new int[] { 1, 0 };
 		helper.succeedWhen(() -> helper.assertTrue(ship.position().distanceTo(start) > 1.0 && ship.sea().sail() > 0.5, "The longship has not sailed: " + ship.position()));
+	}
+
+	/** A færing rowed hard at the shore stops dead with its bow at the land, not in it. */
+	@GameTest(maxTicks = 300)
+	public void shipRamsLand(GameTestHelper helper) {
+		for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) {
+			helper.setBlock(new BlockPos(x, 1, z), x < 6 ? Blocks.WATER : Blocks.STONE);
+			helper.setBlock(new BlockPos(x, 2, z), x < 6 ? Blocks.AIR : Blocks.STONE);
+		}
+		ShipEntity ship = helper.spawn(VikingRegistry.SHIPS.get("faering"), new BlockPos(1, 2, 4));
+		ship.setYRot(-90);
+		ship.setSea(Sea.State.initial(-90));
+		ship.testInput = new int[] { 1, 0 };
+		double shore = helper.absolutePos(new BlockPos(6, 0, 0)).getX();
+		helper.runAfterDelay(200, () -> {
+			if (!ship.isAlive()) helper.fail("The ship is gone");
+			if (ship.getX() + ship.spec.reach() > shore + 0.6) helper.fail("The bow ran " + (ship.getX() + ship.spec.reach() - shore) + " blocks into the land");
+			if (ship.getX() < shore - ship.spec.reach() - 1.5) helper.fail("The ship never reached the shore: " + ship.getX());
+			if (ship.sea().speed() != 0) helper.fail("The ship is still pushing at the land: " + ship.sea().speed());
+			helper.succeed();
+		});
 	}
 
 	/** Shields block like a vanilla shield; a warrior catches blows from the front, never from behind. */

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.2.1] - 2026-12-03
+- **Ships stop at the shore.** A ship sailed or rowed into land used to keep pushing until its bow - and the crew sitting there - was inside the ground, which could crash the game for the players aboard. Now a ship feels for land at its bow and stern and stops dead there; back off (S) or turn away to get free.
+
 ## [0.2.0] - 2026-12-01
 - **The gods** come to Yggdrasil: **Odin** with his spear Gungnir and his ravens, **Thor** with Mjölnir (he fights every giant and monster near him and calls down lightning on them), and **Idun** with her apples of youth. Bring them an offering – mead for Odin, cooked mutton for Thor, bone meal for Idun – and they give you a gift, once in a while.
 - **Yggdrasil**, the world tree: a huge ash with arching roots, great branches and a crown high above, the Well of Urd at its roots, a chest of gifts and the gods. Very rare; a **Yggdrasil Seed** (from Idun) grows one in front of you.

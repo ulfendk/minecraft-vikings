@@ -186,7 +186,7 @@ function rimTexture() {
 }
 
 /** One record per ship (dk.ulfen.vikings.ship.ShipSpec). */
-const shipRecord = (s) => ({ id: s.id, scale: s.scale, width: s.size[0], height: s.size[1], health: s.health, sea: s.sea, seats: s.seats });
+const shipRecord = (s) => ({ id: s.id, scale: s.scale, width: s.size[0], height: s.size[1], health: s.health, sea: s.sea, seats: s.seats, reach: s.reach });
 
 /**
  * The sea model's answers for a set of situations, for the Java game test that

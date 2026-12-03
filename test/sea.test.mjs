@@ -65,3 +65,16 @@ test('floating, sinking, rising and running aground', () => {
   const beached = step(moving, { fwd: 1 }, sloop.sea, { ...afloat(), floating: false, grounded: true }).state;
   assert.ok(beached.speed < moving.speed * 0.85);
 });
+
+test('land under the bow stops her dead; she can still back off it', () => {
+  const going = run(sloop, { fwd: 1, side: 0 }, 200).s;
+  const hit = step(going, { fwd: 1 }, sloop.sea, { ...afloat(), ahead: true }).state;
+  assert.equal(hit.speed, 0);
+  const back = step({ ...hit, sail: 0 }, { fwd: -1 }, sloop.sea, { ...afloat(), ahead: true }).state;
+  assert.ok(back.speed < 0, 'she cannot back away from the shore');
+  assert.equal(step(back, { fwd: -1 }, sloop.sea, { ...afloat(), astern: true }).state.speed, 0);
+});
+
+test('every ship feels for land as far as its hull reaches', () => {
+  for (const ship of [rowboat, sloop, galleon]) assert.ok(ship.reach > 1 && ship.reach < 10, `${ship.id}: ${ship.reach}`);
+});

@@ -120,7 +120,7 @@ function scriptData() {
     health: m.health,
   }]));
   const gear = Object.fromEntries(items.map((i) => [`${NS}:${i.id}`, { id: i.id, kind: i.kind }]));
-  const ships = Object.fromEntries(SHIPS.map((s) => [`${NS}:${s.id}`, { id: s.id, sea: s.sea, seats: s.seats.length, health: s.health, width: s.size[0] }]));
+  const ships = Object.fromEntries(SHIPS.map((s) => [`${NS}:${s.id}`, { id: s.id, sea: s.sea, seats: s.seats.length, health: s.health, width: s.size[0], reach: s.reach }]));
   return {
     BEINGS: beings, GEAR: gear, SHIPS: ships, MEAD, APPLE, SWORDS, THUNDER, BLOCKING, RAID, KIT, SERPENT,
     CHARIOT: { id: chariot.id, airSpeed: chariot.airSpeed, ease: chariot.ease },

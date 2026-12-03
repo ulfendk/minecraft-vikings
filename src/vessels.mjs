@@ -317,6 +317,8 @@ function ship(o) {
     sea: o.sea,
     // Seats in blocks from the entity's origin (the first is the helm).
     seats: o.seats.map(([x, y, z]) => [blocks(x), blocks(y), blocks(z)]),
+    // How far the hull reaches fore and aft of the middle, stems included (blocks).
+    reach: blocks(o.hull.L / 2 + 3),
     model: built.model,
     materials: shipMaterials(o.paint),
     anims: o.sea.rowed

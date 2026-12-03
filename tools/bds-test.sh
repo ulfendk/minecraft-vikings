@@ -67,6 +67,8 @@ done
 sleep 5
 send scriptevent vikings:selftest
 sleep 3
+send scriptevent vikings:ramtest
+sleep 18
 send tickingarea add circle 80 -64 -40 4 vikings_structures true
 send tickingarea add circle 40 -64 -90 3 vikings_tree true
 sleep 2
@@ -85,6 +87,9 @@ fi
 passes=$(echo "$LOG" | grep -c "selftest PASS" || true)
 if echo "$LOG" | grep -q "selftest FAIL" || [ "$passes" -lt 1 ]; then
   echo "FAIL: the self test did not pass"; exit 1
+fi
+if ! echo "$LOG" | grep -q "ramtest PASS"; then
+  echo "FAIL: a ship rammed into land did not come through"; exit 1
 fi
 if ! echo "$LOG" | grep -q "structures PASS"; then
   echo "FAIL: the structure test did not pass"; exit 1
